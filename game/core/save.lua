@@ -1,70 +1,41 @@
-local M = { settings = { fullscreen = false } }
-
-local function serialize(v)
-  local t = type(v)
-  if t == "string"  then return string.format("%q", v)
-  elseif t == "number" or t == "boolean" then return tostring(v)
-  elseif t == "table" then
-    local parts = {"{"}
-    for k,val in pairs(v) do
-      table.insert(parts, string.format("[%q]=%s,", k, serialize(val)))
-    end
-    table.insert(parts, "}")
-    return table.concat(parts)
+local Codec=require("game.core.codec")
+local R=require("game.core.run")
+local C=require("game.data.content")
+local S={}
+local function valid(data)
+  if type(data)~="table" or data.version~=1 or type(data.profile)~="table" or type(data.profile.flags)~="table" or data.profile.version~=1 or type(data.settings)~="table" then return false end
+  for _,k in ipairs({"runs","wins","battles","bestChapter","bestEndless"}) do if type(data.profile[k])~="number" then return false end end
+  if data.settings.lang~="pl" and data.settings.lang~="en" then return false end
+  if type(data.settings.fullscreen)~="boolean" then return false end
+  local r=data.run
+  if r then
+    if type(r)~="table" or r.version~=1 or type(r.player)~="table" or not C.find(C.classes,r.player.class) or type(r.map)~="table" or type(r.map.rows)~="table" or type(r.map.path)~="table" or type(r.map.row)~="number" or type(r.map.lane)~="number" then return false end
+    if r.mode~="campaign" and r.mode~="endless" then return false end
+    for _,k in ipairs({"gold","chapter","wins"}) do if type(r[k])~="number" then return false end end
+    for _,k in ipairs({"hp","maxhp","atk","def","power","reroll","level","xp"}) do if type(r.player[k])~="number" then return false end end
+    if type(r.player.items)~="table" or type(r.player.dice)~="table" or #r.player.dice~=3 then return false end
+    for _,die in ipairs(r.player.dice) do if type(die)~="number" or die<1 or die%1~=0 then return false end end
+    local screens={map=true,battle=true,shop=true,event=true,rest=true,reward=true,final_gate=true,result=true}
+    if not screens[r.screen] then return false end
+    if r.screen=="battle" and (type(r.battle)~="table" or type(r.battle.enemies)~="table" or type(r.battle.dice)~="table" or type(r.battle.slots)~="table" or type(r.battle.log)~="table" or r.battle.phase~="assign") then return false end
+    if r.screen=="shop" and (type(r.shop)~="table" or type(r.shop.items)~="table" or type(r.shop.sold)~="table") then return false end
+    if r.screen=="reward" and type(r.reward)~="table" then return false end
   end
-  return "nil"
-end
-
-local function writeLua(path, tableValue)  love.filesystem.write(path, "return " .. serialize(tableValue)) end
-local function readLua(path)
-  if not love.filesystem.getInfo(path) then return nil end
-  local chunk = love.filesystem.load(path)
-  local ok, data = pcall(chunk)
-  return ok and data or nil
-end
-
--- SETTINGS
-function M.loadSettings()
-  local t = readLua("settings.lua")
-  if type(t) == "table" then M.settings = t end
-end
-function M.saveSettings() writeLua("settings.lua", M.settings) end
-function M.applySettings()
-  love.window.setMode(0, 0, { fullscreen = M.settings.fullscreen, fullscreentype = "desktop", resizable = true })
-end
-function M.toggleFullscreen()
-  M.settings.fullscreen = not M.settings.fullscreen
-  M.applySettings(); M.saveSettings()
-end
-
--- SAVEGAME (simple snapshot of run)
-local Player = require("game.core.player")
-function M.hasSave() return love.filesystem.getInfo("save.lua") ~= nil end
-function M.saveGame()
-  local data = {
-    gold = Game.gold,
-    fightCount = Game.fightCount,
-    player = {
-      class = Player.class and Player.class.id or nil,
-      hp = Player.hp, maxhp = Player.maxhp,
-      atkBonus = Player.atkBonus, defBonus = Player.defBonus, defDie = Player.defDie,
-      skillBonus = Player.skillBonus, hasArtifact = Player.hasArtifact,
-      attackDieOverride = Player.attackDieOverride, guard = Player.guard, critBonus = Player.critBonus
-    }
-  }
-  writeLua("save.lua", data)
-end
-function M.loadGame()
-  local t = readLua("save.lua"); if type(t) ~= "table" then return false end
-  local Classes = require("game.data.classes")
-  if t.player and t.player.class then
-    for _,c in ipairs(Classes) do if c.id == t.player.class then require("game.core.player").resetWithClass(c) end end
-  end
-  Game.gold = t.gold or 0
-  Game.fightCount = t.fightCount or 0
-  local P = require("game.core.player")
-  for k,v in pairs(t.player or {}) do P[k] = v end
   return true
 end
-
-return M
+S.valid=valid
+local function read(path)
+  local bytes=love.filesystem.read(path); local d=Codec.decode(bytes)
+  if valid(d) then return d,bytes end
+end
+function S.load()
+  return read("progress.df2") or read("progress.backup.df2") or {version=1,profile=R.profile(),settings={lang="en",fullscreen=false}}
+end
+function S.write(data)
+  local ok,encoded=pcall(Codec.encode,data)
+  if not ok or not valid(data) then return false end
+  local _,old=read("progress.df2")
+  if old and not love.filesystem.write("progress.backup.df2",old) then return false end
+  return love.filesystem.write("progress.df2",encoded)==true
+end
+return S

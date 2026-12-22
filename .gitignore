@@ -1,0 +1,5 @@
+*.love
+.DS_Store
+.vscode/
+build/
+*.df2
