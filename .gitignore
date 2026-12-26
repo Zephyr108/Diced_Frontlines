@@ -3,3 +3,4 @@
 .vscode/
 build/
 *.df2
+/docs/
