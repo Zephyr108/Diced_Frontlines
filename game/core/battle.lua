@@ -1,5 +1,6 @@
 local C=require("game.data.content")
 local U=require("game.core.util")
+local Cards=require("game.core.cards")
 local B={}
 local function add(b,key,args)
   b.log[#b.log+1]={key=key,args=args or {}}
@@ -7,19 +8,16 @@ local function add(b,key,args)
 end
 local function spawn(template,scale,small)
   local e=U.copy(template)
-  e.maxhp=math.floor(e.hp*scale*(small and .72 or 1))
+  e.maxhp=math.floor(e.hp*scale*(small and .70 or 1))
   e.hp=e.maxhp
-  e.die=math.max(1,math.floor(e.die*(1+(scale-1)*.65)*(small and .75 or 1)))
+  e.die=math.max(1,math.floor(e.die*(1+(scale-1)*.65)*(small and .68 or 1)))
   e.armor=e.armor+math.floor((scale-1)*2)
   e.intent=0; e.armorBonus=0
   return e
 end
-local function nextTurn(b,p)
+local function nextTurn(b)
   b.turn=b.turn+1
-  b.dice={}; b.slots={}; b.guard=0; b.phase="assign"
-  for i,sides in ipairs(p.dice) do
-    b.dice[i]={sides=sides,value=math.random(sides)}
-  end
+  b.roll=nil; b.guard=0; b.phase="ready"
   for _,e in ipairs(b.enemies) do
     if e.hp>0 then
       e.intent=math.random(e.die)+1
@@ -32,7 +30,8 @@ local function nextTurn(b,p)
 end
 function B.new(run,kind)
   local data=C.chapters[(run.chapter-1)%#C.chapters+1]
-  local scale=1+math.max(0,run.chapter-3)*.23
+  local scale=1+math.min(2,run.chapter-1)*.19+math.max(0,run.chapter-3)*.23
+  if kind=="final" then scale=1.28+math.max(0,run.chapter-3)*.23 end
   local b={kind=kind,turn=0,enemies={},log={},rerolls=run.player.reroll or 0,target=1}
   if kind=="final" then b.enemies[1]=spawn(C.final,scale,false)
   elseif kind=="boss" then b.enemies[1]=spawn(data.boss,scale,false)
@@ -41,27 +40,23 @@ function B.new(run,kind)
     b.enemies[1]=spawn(U.choice(data.normal),scale,true)
     b.enemies[2]=spawn(U.choice(data.normal),scale,true)
   else b.enemies[1]=spawn(U.choice(data.normal),scale,false) end
-  nextTurn(b,run.player)
+  nextTurn(b)
   return b
 end
 function B.selectTarget(b,i)
-  if b.phase~="assign" or not b.enemies[i] or b.enemies[i].hp<=0 then return false end
+  if b.phase~="ready" or not b.enemies[i] or b.enemies[i].hp<=0 then return false end
   b.target=i; return true
 end
-function B.assign(b,slot,die)
-  if b.phase~="assign" or not b.dice[die] or not (slot=="attack" or slot=="guard" or slot=="skill") then return false end
-  for k,s in pairs(b.slots) do if s.die==die then b.slots[k]=nil end end
-  b.slots[slot]={die=die,target=b.target}
+function B.roll(b,p)
+  if b.phase~="ready" then return false end
+  b.roll={attack=math.random(p.die),defense=p.defDie>0 and math.random(p.defDie) or 0,target=b.target}
+  b.phase="rolled"
   return true
 end
-function B.unassign(b,slot)
-  if b.phase~="assign" or not b.slots[slot] then return false end
-  b.slots[slot]=nil; return true
-end
-function B.reroll(b,i)
-  if b.phase~="assign" or b.rerolls<1 or not b.dice[i] then return false end
-  for _,s in pairs(b.slots) do if s.die==i then return false end end
-  local d=b.dice[i]; d.value=math.random(d.sides); b.rerolls=b.rerolls-1
+function B.reroll(b,p)
+  if b.phase~="rolled" or b.rerolls<1 or p.die==1 then return false end
+  b.roll.attack=math.random(p.die)
+  b.rerolls=b.rerolls-1
   return true
 end
 local function alive(b) for _,e in ipairs(b.enemies) do if e.hp>0 then return true end end return false end
@@ -76,42 +71,61 @@ local function hit(b,e,n,pierce)
   add(b,"hit",{e.id,dmg})
   return dmg
 end
-local function skill(b,p,v,e)
-  local id=p.class
-  local n=v+p.power
-  if id=="warrior" then hit(b,e,n+3,false)
-  elseif id=="mage" then hit(b,e,n+4,true)
-  elseif id=="rogue" then hit(b,e,(v>=5 and v*2 or v)+p.power,false)
-  elseif id=="barb" then hit(b,e,(v>=10 and v*2 or v+2)+p.power,false)
-  elseif id=="monk" then U.heal(p,math.ceil(n/2)); hit(b,e,n+1,false)
-  elseif id=="paladin" then hit(b,e,n+1,false); b.guard=b.guard+3
-  elseif id=="ranger" then for _,foe in ipairs(b.enemies) do if foe.hp>0 then hit(b,foe,n,false) end end
-  elseif id=="necromancer" then U.heal(p,math.ceil(hit(b,e,n,true)/2))
+-- Damage previews use exactly the same computation as resolution.
+function B.plan(p,roll)
+  local v=roll.attack
+  local cards=Cards.effects(p,v)
+  local plan={damage=v+p.atk+cards.damage,pierce=cards.pierce,guard=p.def+roll.defense+cards.guard,
+    heal=cards.heal,special=v==p.die,triggered=cards.triggered,ignoreArmor=false,splash=0}
+  if plan.special then
+    local id=p.class
+    plan.damage=plan.damage+p.power
+    if id=="warrior" then plan.damage=plan.damage+8; plan.guard=plan.guard+2
+    elseif id=="mage" then plan.damage=plan.damage+5; plan.ignoreArmor=true
+    elseif id=="rogue" then plan.damage=plan.damage+7; plan.ignoreArmor=true
+    elseif id=="barb" then plan.damage=plan.damage+12
+    elseif id=="monk" then plan.damage=plan.damage+1; plan.heal=plan.heal+1
+    elseif id=="paladin" then plan.damage=plan.damage+5; plan.guard=plan.guard+5
+    elseif id=="ranger" then plan.damage=plan.damage+4; plan.splash=math.ceil(v/2)+math.floor(p.power/2)
+    elseif id=="necromancer" then plan.damage=plan.damage+4; plan.ignoreArmor=true; plan.heal=plan.heal+2 end
   end
+  return plan
 end
-function B.ready(b)
-  return b.phase=="assign" and b.slots.attack~=nil and b.slots.guard~=nil and b.slots.skill~=nil
-end
+function B.ready(b) return b.phase=="rolled" and b.roll~=nil end
 function B.commit(b,p)
   if not B.ready(b) then return nil end
   b.phase="resolve"
-  local a,g,s=b.slots.attack,b.slots.guard,b.slots.skill
-  b.guard=b.dice[g.die].value+p.def
-  hit(b,target(b,a.target),b.dice[a.die].value+p.atk,false)
-  if alive(b) then skill(b,p,b.dice[s.die].value,target(b,s.target)) end
+  local roll=b.roll
+  local plan=B.plan(p,roll)
+  b.last={attack=roll.attack,defense=roll.defense,special=plan.special,triggered=U.copy(plan.triggered),guard=plan.guard,heal=0,damage=0}
+  b.guard=plan.guard
+  if plan.special then add(b,"special",{p.class,roll.attack}) end
+  for _,card in ipairs(plan.triggered) do add(b,"card",{card.id,card.amount,card.effect}) end
+  b.last.heal=U.heal(p,plan.heal)
+  local e=target(b,roll.target)
+  if e then
+    -- Apply armor once to damage; card piercing damage bypasses it.
+    local raw=math.max(0,plan.damage-(plan.ignoreArmor and 0 or e.armor+e.armorBonus))+plan.pierce
+    b.last.damage=hit(b,e,raw,true)
+  end
+  if plan.splash>0 then
+    for _,foe in ipairs(b.enemies) do
+      if foe~=e and foe.hp>0 then b.last.damage=b.last.damage+hit(b,foe,plan.splash,false) end
+    end
+  end
   if not alive(b) then b.phase="won"; return "won" end
-  for _,e in ipairs(b.enemies) do
-    if e.hp>0 then
-      local blocked=math.min(b.guard,e.intent)
+  for _,foe in ipairs(b.enemies) do
+    if foe.hp>0 then
+      local blocked=math.min(b.guard,foe.intent)
       b.guard=b.guard-blocked
-      local dmg=e.intent-blocked; p.hp=math.max(0,p.hp-dmg)
-      add(b,"enemyHit",{e.id,dmg,blocked})
-      if e.trait=="drain" and dmg>0 then e.hp=math.min(e.maxhp,e.hp+2) end
+      local dmg=foe.intent-blocked; p.hp=math.max(0,p.hp-dmg)
+      add(b,"enemyHit",{foe.id,dmg,blocked})
+      if foe.trait=="drain" and dmg>0 then foe.hp=math.min(foe.maxhp,foe.hp+2) end
       if p.hp<=0 then b.phase="lost"; return "lost" end
     end
   end
-  nextTurn(b,p)
-  if b.enemies[b.target].hp<=0 then for i,e in ipairs(b.enemies) do if e.hp>0 then b.target=i; break end end end
+  nextTurn(b)
+  if b.enemies[b.target].hp<=0 then for i,foe in ipairs(b.enemies) do if foe.hp>0 then b.target=i; break end end end
   return "next"
 end
 return B

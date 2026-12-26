@@ -1,14 +1,14 @@
 local C = {}
 -- IDs are stable: save files and asset names refer to these, not translated names.
 C.classes = {
-  {id="warrior", en="Warrior", pl="Wojownik", hp=42, dice={12,6,6}, atk=1, def=1, skill="Power Strike", skillPL="Potężny cios", desc="Strike for value + 3.", descPL="Zadaje obrażenia: wynik + 3."},
-  {id="mage", en="Mage", pl="Mag", hp=32, dice={8,8,6}, atk=0, def=0, skill="Fireball", skillPL="Kula ognia", desc="Piercing damage: value + 4.", descPL="Obrażenia przebijające: wynik + 4."},
-  {id="rogue", en="Rogue", pl="Łotrzyk", hp=36, dice={10,6,6}, atk=1, def=0, skill="Backstab", skillPL="Cios w plecy", desc="Double value on a roll of 5 or more.", descPL="Podwójny wynik, jeśli wypadnie co najmniej 5."},
-  {id="barb", en="Barbarian", pl="Barbarzyńca", hp=48, dice={20,4,4}, atk=0, def=0, skill="Rage", skillPL="Furia", desc="Value + 2; twice the value on 10+.", descPL="Wynik + 2; przy 10+ podwójny wynik."},
-  {id="monk", en="Monk", pl="Mnich", hp=40, dice={8,6,4}, atk=0, def=2, skill="Inner Light", skillPL="Wewnętrzne światło", desc="Heal half the value (rounded up), strike for value + 1.", descPL="Leczy połowę wyniku (w górę), zadaje wynik + 1."},
-  {id="paladin", en="Paladin", pl="Paladyn", hp=46, dice={10,8,4}, atk=0, def=2, skill="Smite", skillPL="Porażenie", desc="Strike for value + 1; gain 3 guard.", descPL="Zadaje wynik + 1; dodaje 3 osłony.", unlock="chapter"},
-  {id="ranger", en="Ranger", pl="Łowca", hp=36, dice={10,8,6}, atk=1, def=0, skill="Volley", skillPL="Salwa", desc="Damage every enemy for the value.", descPL="Zadaje wszystkim wrogom obrażenia równe wynikowi.", unlock="elite"},
-  {id="necromancer", en="Necromancer", pl="Nekromanta", hp=34, dice={12,6,4}, atk=0, def=0, skill="Siphon", skillPL="Wysysanie życia", desc="Pierce for the value; heal half actual damage.", descPL="Przebija pancerz; leczy połowę zadanych obrażeń.", unlock="campaign"}
+  {id="warrior", en="Warrior", pl="Wojownik", hp=46, die=12, atk=4, def=2, skill="Power Strike", skillPL="Potężny cios", desc="Max: +8 damage and +2 guard.", descPL="Maks.: +8 obrażeń i +2 osłony."},
+  {id="mage", en="Mage", pl="Mag", hp=40, die=8, atk=6, def=2, skill="Fireball", skillPL="Kula ognia", desc="Max: +5 damage, ignores armor.", descPL="Maks.: +5 obrażeń, ignoruje pancerz."},
+  {id="rogue", en="Rogue", pl="Łotrzyk", hp=42, die=6, atk=7, def=2, skill="Backstab", skillPL="Cios w plecy", desc="Max: +7 damage, ignores armor.", descPL="Maks.: +7 obrażeń, ignoruje pancerz."},
+  {id="barb", en="Barbarian", pl="Barbarzyńca", hp=54, die=20, atk=1, def=1, skill="Rage", skillPL="Furia", desc="Max: +12 damage.", descPL="Maks.: +12 obrażeń."},
+  {id="monk", en="Monk", pl="Mnich", hp=40, die=1, atk=6, def=2, skill="Inner Light", skillPL="Wewnętrzne światło", desc="Always special: +1 damage, heal 1.", descPL="Zawsze specjalny: +1 obrażenie, leczy 1."},
+  {id="paladin", en="Paladin", pl="Paladyn", hp=50, die=10, atk=5, def=2, skill="Smite", skillPL="Porażenie", desc="Max: +5 damage and +5 guard.", descPL="Maks.: +5 obrażeń i +5 osłony.", unlock="chapter"},
+  {id="ranger", en="Ranger", pl="Łowca", hp=42, die=16, atk=3, def=2, skill="Volley", skillPL="Salwa", desc="Max: +4 damage and splash damage.", descPL="Maks.: +4 obrażenia i trafienie innych wrogów.", unlock="elite"},
+  {id="necromancer", en="Necromancer", pl="Nekromanta", hp=38, die=4, atk=7, def=2, skill="Siphon", skillPL="Wysysanie życia", desc="Max: +4 piercing damage, heal 2.", descPL="Maks.: +4 obrażenia przebijające, leczy 2.", unlock="campaign"}
 }
 C.chapters = {
   {id="crypt", en="The Hollow Crypt", pl="Pusta krypta", normal={
@@ -32,16 +32,29 @@ C.chapters = {
 }
 C.final = {id="fatebreaker",en="The Fatebreaker",pl="Łamacz losu",hp=125,die=18,armor=3,trait="fate"}
 C.items = {
- {id="sword",en="Tempered Blade",pl="Hartowane ostrze",desc="+2 attack",descPL="+2 ataku",cost=22,stat="atk",amount=2},
- {id="shield",en="Iron Bulwark",pl="Żelazna tarcza",desc="+2 guard",descPL="+2 osłony",cost=20,stat="def",amount=2},
- {id="staff",en="Runed Staff",pl="Runiczna laska",desc="+2 skill power",descPL="+2 mocy umiejętności",cost=24,stat="power",amount=2},
- {id="potion",en="Healing Draught",pl="Eliksir leczenia",desc="Heal 16 HP",descPL="Leczy 16 PŻ",cost=14,stat="heal",amount=16},
+ {id="sword",en="Tempered Blade",pl="Hartowane ostrze",desc="+2 attack",descPL="+2 ataku",cost=24,stat="atk",amount=2},
+ {id="shield",en="Iron Bulwark",pl="Żelazna tarcza",desc="+1 passive guard (cap 4)",descPL="+1 stałej osłony (maks. 4)",cost=23,stat="def",amount=1},
+ {id="staff",en="Runed Staff",pl="Runiczna laska",desc="+2 special damage (cap 6)",descPL="+2 obrażeń specjalnych (maks. 6)",cost=20,stat="power",amount=2},
+ {id="potion",en="Healing Draught",pl="Eliksir leczenia",desc="Heal 18 HP",descPL="Leczy 18 PŻ",cost=14,stat="heal",amount=18},
  {id="heart",en="Ember Heart",pl="Serce żaru",desc="+8 maximum HP and heal 8",descPL="+8 maks. PŻ i leczenie 8",cost=27,stat="maxhp",amount=8},
- {id="artifact",en="Fate Relic",pl="Relikt losu",desc="One reroll per battle",descPL="Jeden przerzut na walkę",cost=30,stat="reroll",amount=1},
- {id="die_d10",en="Tempered d10",pl="Hartowana d10",desc="Upgrade smallest die to at least d10",descPL="Najmniejsza kość ma co najmniej d10",cost=30,stat="die",amount=10,unlock="chapter"},
- {id="die_d12",en="Obsidian d12",pl="Obsydianowa d12",desc="Upgrade smallest die to at least d12",descPL="Najmniejsza kość ma co najmniej d12",cost=38,stat="die",amount=12,unlock="campaign"}
+ {id="artifact",en="Fate Relic",pl="Relikt losu",desc="One attack reroll per battle",descPL="Jeden przerzut ataku na walkę",cost=32,stat="reroll",amount=1}
 }
-C.diceUnlocks = {{id="standard",en="Class dice",pl="Kości klasy"},{id="veteran",en="Veteran d8",pl="Kość weterana d8",sides=8,unlock="elite"},{id="ascendant",en="Ascendant d10",pl="Kość mistrza d10",sides=10,unlock="campaign"}}
+C.defenseDice={
+ {id="def_d4",en="Guard die d4",pl="Kość obrony d4",cost=30,sides=4},
+ {id="def_d6",en="Guard die d6",pl="Kość obrony d6",cost=46,sides=6,unlock="chapter"},
+ {id="def_d8",en="Guard die d8",pl="Kość obrony d8",cost=65,sides=8,unlock="campaign"}
+}
+C.cards={
+ {id="ember",en="Ember Mark",pl="Znak żaru",tier="common",cost=18,effect="damage",amount=3,band="low"},
+ {id="iron",en="Iron Sigil",pl="Żelazna pieczęć",tier="common",cost=19,effect="guard",amount=3,band="mid"},
+ {id="herb",en="Verdant Seal",pl="Zielona pieczęć",tier="common",cost=21,effect="heal",amount=2,band="high"},
+ {id="pierce",en="Piercing Rune",pl="Runa przebicia",tier="rare",cost=32,effect="pierce",amount=5,band="mid"},
+ {id="ash_ward",en="Ward of Ash",pl="Popielna osłona",tier="rare",cost=34,effect="guard",amount=5,band="low"},
+ {id="blood",en="Blood Rune",pl="Krwawa runa",tier="rare",cost=36,effect="heal",amount=5,band="high"},
+ {id="soulflare",en="Soulflare",pl="Płomień duszy",tier="epic",cost=52,effect="pierce",amount=7,band="high"},
+ {id="bastion",en="Obsidian Bastion",pl="Obsydianowy bastion",tier="epic",cost=54,effect="guard",amount=7,band="mid"},
+ {id="harvest",en="Soul Harvest",pl="Żniwa dusz",tier="epic",cost=58,effect="heal",amount=7,band="low"}
+}
 function C.find(list,id)
   for _,v in ipairs(list) do if v.id==id then return v end end
 end

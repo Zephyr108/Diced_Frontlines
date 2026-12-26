@@ -1,6 +1,6 @@
-# Diced Frontlines
+# Diced Frontlines 2.0 — prototype 0.2
 
-Original turn-based dark-fantasy roguelike. 
+Original turn-based dark-fantasy roguelike. This build replaces the 0.1 dice assignment system with a fixed class die, maximum-roll special attacks, optional defense dice and passive trigger cards.
 
 ## Run locally
 
@@ -16,58 +16,57 @@ On Windows, if LÖVE is not on PATH, drag this project folder onto `love.exe`, o
 & "C:\Program Files\LOVE\love.exe" .
 ```
 
-Alternatively open the separately distributed `.love` archive with LÖVE. No external Lua dependencies are required. The executable and Steam integration are not included yet.
+Alternatively open the separately distributed `.love` archive with LÖVE. No external Lua dependencies are required. Executables and Steam integration are not included yet.
 
-## Game rules
+## Combat and progression
 
-- Campaign: three chapters with branching paths. Each ends in a chapter boss. Defeat all three to unlock the final gate and encounter the **Fatebreaker**. Endless is a separate mode with repeating chapter themes and increasing enemy power after chapter 3.
-- A map has five rows. Only the next connected row may be entered. Routes may include battles, ambushes (two enemies), mini-bosses, shops, camps or events.
-- At the start of each turn, your three class dice are rolled. Assign exactly one die to each slot: attack, guard and skill. The result is fixed until a legal reroll.
-- Select an enemy before assigning attack or skill; each slot remembers its target. If an earlier action defeats that target, damage is retargeted to a surviving enemy. Guard is shared against all surviving enemies' attacks and resets next turn.
-- Enemy attack values are visible before you commit. Armor reduces non-piercing damage. Defeat all enemies before the enemy turn to avoid their attacks. Each hero skill is shown in battle.
-- A successful battle awards gold and XP. Levels grant max HP, healing and attack power; choose one extra reward after non-final battles. Shop stock is generated once per visit.
-- The initial five classes are Warrior, Mage, Rogue, Barbarian and Monk. Paladin unlocks after beating a chapter boss, Ranger after a mini-boss, and Necromancer after winning the campaign. Permanent unlocks include starting dice and new shop dice.
-- English and Polish can be switched in Settings. Permanent progression and current run are saved together, including map position, shop stock, battle dice, assigned slots and target. New Run asks before replacing an active run.
+- Every class has a **single immutable attack die**. Attack = rolled value + attack stat. Roll the maximum to perform its class special instead of the usual attack, adding special damage and class-specific effects. The d1 Monk always triggers a weaker special.
+- Enemy attack intent is visible. Select a target, then press Roll & attack. An optional defense die rolls once automatically, and its result is added to passive guard. Guard is spent against surviving enemies and resets next turn.
+- Without the Fate Relic, one click resolves the turn. If you have a reroll charge, the game pauses after rolling so you can keep the result or reroll your attack once per battle. Defense is never rerolled. Cards and special attacks resolve from the **final** roll only.
+- Campaign: three chapters with branching paths and a chapter boss each, then the Fatebreaker. Endless cycles themes with scaling enemies.
+- Shops have two card offers (if enough unowned cards remain), healing and other gear. If a better defense die is eligible, it appears in 35% of shop visits. d4 costs 30 G, d6 46 G (after first chapter boss), d8 65 G (after campaign victory). Only one is equipped; buying a stronger one replaces it.
+- Cards are passive triggers, purchased with gold, active during the current run. They activate on exact shown faces (or a contiguous set of faces), at most once per turn each. Up to 3 active cards; no duplicate cards. A fourth card requires discarding one without refund. Trigger faces and potency depend on the class die, preventing small dice from triggering full-strength effects every turn.
+- Common, rare and epic cards vary in price, potency and trigger coverage. See docs/COMBAT_BALANCE_PL.md.
+- Experience, rewards, item upgrades and permanent unlocks remain. Passive guard is capped at 4, special power at 6. Higher defense dice unlock for subsequent runs; class dice cannot be swapped.
 
 ## Controls
 
-| Key / action                                | Purpose                                                                      |
-| ------------------------------------------- | ---------------------------------------------------------------------------- |
-| Mouse                                       | Click a menu, map node, enemy, die and action                                |
-| Tab, arrows                                 | Keyboard focus; Enter activates a focused control                            |
-| 1–8                                        | Class selection; in battle 1–3 selects a die; menu choices 1–5 where shown |
-| F1 / F2                                     | Select enemy during combat                                                   |
-| A / D / S                                   | Assign selected die to attack / guard / skill                                |
-| Click an assigned slot with no die selected | Clear that slot                                                              |
-| R                                           | Reroll a selected, unassigned die if a Fate Relic charge is available        |
-| Space                                       | Commit turn / leave shop                                                     |
-| Esc                                         | Back / save and return to menu                                               |
-| F11                                         | Fullscreen                                                                   |
+| Key / action | Purpose |
+| --- | --- |
+| Mouse | Click a menu, map node, enemy or button |
+| Tab, arrows | Keyboard focus; Enter activates a focused control |
+| 1–8 | Class selection; 1–5 for map/shop/reward choices where shown |
+| F1 / F2 | Select enemy before rolling |
+| Space | Roll & attack / keep rolled result / leave shop |
+| R | Reroll attack while awaiting a Fate Relic decision |
+| Esc | Back / save and return to menu |
+| F11 | Fullscreen |
 
 ## Files
 
 ```
 main.lua                 LÖVE callbacks, screen routing, settings
 conf.lua                 App configuration and save identity
-game/core/battle.lua     Independent battle state machine
-game/core/run.lua        Run progression, inventory, rewards and unlocks
+game/core/battle.lua     Single-die battle state machine
+game/core/cards.lua      Card rules, trigger faces and effects
+game/core/run.lua        Run progression, shop, rewards and unlocks
 game/core/map.lua        Branching map generation and legal movement
 game/core/codec.lua      Bounded data-only save format
-game/core/save.lua       Save validation and backup recovery
-game/data/content.lua    Stable IDs, stats, skills, enemy and item records
+game/core/save.lua       Save validation, migration and backup recovery
+game/data/content.lua    Class dice, stats, skills, enemy, card and item records
 game/ui/ui.lua           Virtual 1280×720 canvas, reusable UI and assets
 game/ui/screens.lua      English/Polish screens
 assets/                  Replaceable graphic paths and bundled fonts
-docs/                    Asset contract and development plan
-tests/                   Core and headless UI smoke tests
+docs/                    Asset contract, combat balance and development plan
+tests/                   Core, balance simulation and headless UI tests
 ```
 
 ## Artwork workflow
 
-Read [docs/ASSET_GUIDE_PL.md](docs/ASSET_GUIDE_PL.md). The numbered prototype does **not** contain final character artwork. At runtime, missing/invalid textures are replaced with a neutral pixel-style marker. Drop the PNG at its documented path and restart the game; no code changes are needed. The original project icon is retained. The bundled DejaVu fonts are distributed with their copyright/license notice in `assets/fonts/LICENSE.txt`.
+Read [docs/ASSET_GUIDE_PL.md](docs/ASSET_GUIDE_PL.md). Graphics have not been redesigned; existing asset paths are preserved, with new card paths in assets/cards/. Missing/invalid textures show neutral placeholders. PNGs can be replaced without code changes. The original project icon is retained. The bundled DejaVu fonts include their copyright/license notice in `assets/fonts/LICENSE.txt`.
 
-## Tests / limitations
+## Saves and testing
 
-Run `lua tests/core.lua` and `lua tests/ui_smoke.lua` from the project directory (Lua 5.1+; tested using Lua 5.4). The smoke test uses a mock LÖVE graphics/filesystem API and does not render real frames. Real LÖVE runtime testing on Windows/macOS, visual QA, balance, texture/audio implementation and Steam packaging remain next steps. Saves use the new identity `diced_frontlines_2`; original saves are neither loaded nor overwritten.
+Version 0.2 uses `progress_v02.df2` and a separate backup. On first launch, settings and permanent unlocks can be imported from 0.1; an old active run cannot be continued under the new combat rules. The 0.1 save is left untouched.
 
-See [docs/ROADMAP_PL.md](docs/ROADMAP_PL.md).
+Run `lua tests/core.lua`, `lua tests/ui_smoke.lua` and `lua tests/balance_sim.lua` from the project directory (tested using Lua 5.4). The smoke test uses a mock LÖVE API, not actual graphics. The campaign simulation uses a deterministic heuristic, not human playtesting. Real LÖVE runtime checks, full balancing, animations, final textures, audio and Steam packaging remain next steps.

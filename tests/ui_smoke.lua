@@ -1,4 +1,4 @@
--- Headless screen exercise. Uses mocked graphics: not a real LÖVE rendering test.
+-- Headless screen exercise. Mock graphics, not actual LÖVE rendering.
 package.path="./?.lua;"..package.path
 local files={}
 local G={}
@@ -15,9 +15,8 @@ local UI=require("game.ui.ui")
 local Screens=require("game.ui.screens")
 local R=require("game.core.run")
 local B=require("game.core.battle")
-local C=require("game.data.content")
 UI.init()
-local a={data={version=1,profile=R.profile(),settings={lang="en",fullscreen=false}},screen="menu",classID="warrior",mode="campaign",diceID="standard",save=function() end,go=function(self,s) self.screen=s end,fullscreen=noop}
+local a={data={version=2,profile=R.profile(),settings={lang="en",fullscreen=false}},screen="menu",classID="warrior",mode="campaign",save=function() end,go=function(self,s) self.screen=s end,fullscreen=noop}
 local checks=0
 local function draw(screen)
   a.screen=screen
@@ -30,18 +29,23 @@ end
 for _,lang in ipairs({"en","pl"}) do
   a.data.settings.lang=lang
   for _,s in ipairs({"menu","confirm","classselect","settings","collection"}) do draw(s) end
-  local r=R.new("warrior","campaign","standard",a.data.profile);a.data.run=r
+  local r=R.new("warrior","campaign",a.data.profile);a.data.run=r
   draw("run"); assert(R.chooseNode(r,1,2,a.data.profile))
-  draw("run")
-  UI.key("1"); draw("run"); UI.key("a"); draw("run")
-  UI.key("2"); draw("run"); UI.key("d"); draw("run")
-  UI.key("3"); draw("run"); UI.key("s"); draw("run")
-  assert(B.ready(r.battle)); UI.key("space")
+  draw("run"); UI.key("space")
+  assert(r.screen=="reward" or r.battle.turn==2)
   draw("run")
   R.startBattle(r,"multi"); draw("run")
   UI.key("f2"); assert(r.battle.target==2)
-  r.battle.rerolls=1; UI.key("1");draw("run");UI.key("r");assert(r.battle.rerolls==0)
-  r.screen="shop";r.shop={items={"potion","sword","shield","staff","heart"},sold={}};draw("run")
+  r.battle.rerolls=1;r.player.defDie=4;r.player.cards={"ember","iron","herb"}
+  draw("run");UI.key("space");assert(r.battle.phase=="rolled")
+  draw("run");UI.key("r");assert(r.battle.rerolls==0)
+  draw("run")
+  r.screen="shop";r.gold=300;r.shop={offers={{kind="item",id="potion"},{kind="card",id="pierce"},{kind="defense",id="def_d6"},{kind="item",id="sword"},{kind="card",id="harvest"}},sold={}}
+  draw("run");UI.key("2");assert(a.replaceOffer==2)
+  draw("run");UI.key("1");assert(a.replaceOffer==nil and r.player.cards[1]=="pierce")
+  draw("run");UI.key("3");assert(r.player.defDie==6)
+  draw("run");UI.key("5");assert(a.replaceOffer==5)
+  draw("run");UI.key("escape");assert(a.replaceOffer==nil)
   r.screen="event";draw("run")
   r.screen="rest";draw("run")
   r.screen="reward";r.reward={kind="boss",gold=44,xp=33};draw("run")

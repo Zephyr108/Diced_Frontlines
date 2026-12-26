@@ -1,12 +1,12 @@
 local Save=require("game.core.save")
 local UI=require("game.ui.ui")
 local Screens=require("game.ui.screens")
-local Game={screen="menu",classID="warrior",mode="campaign",diceID="standard"}
+local Game={screen="menu",classID="warrior",mode="campaign"}
 function Game:save()
   self.saveError=not Save.write(self.data)
 end
 function Game:go(screen)
-  self.screen=screen; self.selectedDie=nil; UI.focus=0; UI.buttons={}
+  self.screen=screen; self.replaceOffer=nil; UI.focus=0; UI.buttons={}
   if self.data then self:save() end
 end
 function Game:fullscreen()

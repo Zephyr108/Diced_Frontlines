@@ -1,0 +1,86 @@
+-- Heuristic automated campaigns; not a substitute for human playtesting.
+package.path="./?.lua;"..package.path
+local C=require("game.data.content")
+local B=require("game.core.battle")
+local R=require("game.core.run")
+local Map=require("game.core.map")
+local Cards=require("game.core.cards")
+local function run(class,seed)
+  math.randomseed(seed)
+  local profile=R.profile(); local entry=C.find(C.classes,class); if entry.unlock then profile.flags[entry.unlock]=true end
+  local r=R.new(class,"campaign",profile)
+  local steps=0; local acquired=false
+  while r.screen~="result" and steps<1200 do
+    steps=steps+1
+    local p=r.player
+    if r.screen=="map" then
+      local best,bestScore
+      for lane=1,3 do
+        if Map.available(r.map,r.map.row+1,lane) then
+          local n=r.map.rows[r.map.row+1][lane]
+          local score=({battle=3,multi=2,elite=4,shop=6,rest=5,event=4,boss=10})[n.kind]+math.random()
+          if n.kind=="rest" and p.hp/p.maxhp<.7 then score=score+4 end
+          if n.kind=="shop" and r.gold>=25 and p.defDie==0 then score=score+2 end
+          if n.kind=="elite" and p.hp/p.maxhp<.6 then score=score-3 end
+          if not bestScore or score>bestScore then best,bestScore=lane,score end
+        end
+      end
+      assert(R.chooseNode(r,r.map.row+1,best,profile))
+    elseif r.screen=="battle" then
+      if r.battle.phase=="ready" then
+        local best=1;for i,e in ipairs(r.battle.enemies) do if e.hp>0 and (r.battle.enemies[best].hp<=0 or e.hp<r.battle.enemies[best].hp) then best=i end end
+        B.selectTarget(r.battle,best);assert(R.roll(r,profile))
+      else
+        if r.battle.roll.attack<(p.die+1)/2 then assert(R.reroll(r,profile))
+        else assert(R.commit(r,profile)) end
+      end
+    elseif r.screen=="reward" then
+      local choice=2
+      if p.hp/p.maxhp<.74 then choice=1
+      elseif p.def<R.maxGuard then choice=3 end
+      assert(R.reward(r,choice))
+    elseif r.screen=="event" then assert(R.event(r,p.hp/p.maxhp<.55 and 3 or 1))
+    elseif r.screen=="rest" then assert(R.rest(r,p.hp/p.maxhp<.8 and 1 or 2))
+    elseif r.screen=="shop" then
+      -- Buy most useful affordable stock first, no cheating.
+      while true do
+        local best,score,replace
+        for i,o in ipairs(r.shop.offers) do
+          if R.canBuy(r,i) then
+            local it=R.offerEntry(o); local s=0;local rep
+            if o.kind=="defense" then s=10+(it.sides-p.defDie)
+            elseif o.kind=="card" then
+              local rule=Cards.rule(it,p.die)
+              s=3+(rule.last-rule.first+1)/p.die*rule.amount
+              if it.effect=="guard" then s=s+1.5 end
+              if #p.cards==3 then s=0 end
+            elseif it.stat=="heal" then s=p.hp/p.maxhp<.65 and 14 or 0
+            elseif it.stat=="atk" then s=6
+            elseif it.stat=="def" then s=6
+            elseif it.stat=="maxhp" then s=5
+            elseif it.stat=="power" then s=2
+            elseif it.stat=="reroll" then s=4 end
+            if s>0 and (not score or s>score) then best,score,replace=i,s,rep end
+          end
+        end
+        if not best then break end
+        assert(R.buy(r,best,replace))
+        if p.defDie>0 then acquired=true end
+      end
+      assert(R.leaveShop(r))
+    elseif r.screen=="final_gate" then assert(R.enterFinal(r))
+    else error(r.screen) end
+  end
+  return r.outcome=="won",profile.bestChapter,acquired,steps
+end
+local n=250
+for _,c in ipairs(C.classes) do
+  local won,ch1,ch2,ch3,def=0,0,0,0,0
+  for i=1,n do
+    local w,ch,d=run(c.id,i*137+17)
+    if w then won=won+1 end
+    if ch>=1 then ch1=ch1+1 end;if ch>=2 then ch2=ch2+1 end;if ch>=3 then ch3=ch3+1 end
+    if d then def=def+1 end
+  end
+  print(string.format("%-12s ch1 %3d%%  ch2 %3d%%  ch3 %3d%%  win %3d%%  def die %3d%%",c.id,math.floor(ch1/n*100+.5),math.floor(ch2/n*100+.5),math.floor(ch3/n*100+.5),math.floor(won/n*100+.5),math.floor(def/n*100+.5)))
+end
