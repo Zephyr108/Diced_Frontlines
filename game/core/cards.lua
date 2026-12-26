@@ -1,9 +1,11 @@
 local C=require("game.data.content")
 local K={}
-K.slots=3
-K.chances={common=.25,rare=.32,epic=.40}
+K.slots=6
+K.chances={common=.20,uncommon=.24,rare=.28,epic=.33,legendary=.37,mythic=.40}
+K.order={"common","uncommon","rare","epic","legendary","mythic"}
+K.weights={{45,28,15,8,3,1},{35,27,19,12,6,1},{25,25,22,17,8,3}}
 -- Every card has an explicit, contiguous set of faces, adapted to the fixed class die.
--- Small dice activate more frequently; scale potency down to prevent d1 farming.
+-- Small dice activate more frequently; scale potency down to compensate rounding.
 function K.rule(card,sides)
   local rate=K.chances[card.tier]
   local count=math.max(1,math.floor(sides*rate+.5))
@@ -24,6 +26,34 @@ end
 function K.faces(rule)
   if rule.first==rule.last then return tostring(rule.first) end
   return tostring(rule.first).."–"..rule.last
+end
+function K.pool(p)
+  local pool={}
+  for _,card in ipairs(C.cards) do if not K.owns(p,card.id) then pool[#pool+1]=card end end
+  return pool
+end
+function K.draw(pool,chapter)
+  if #pool==0 then return nil end
+  local weights=K.weights[math.min(3,chapter)]
+  local buckets,total={},0
+  for i,tier in ipairs(K.order) do
+    local candidates={}
+    for j,c in ipairs(pool) do if c.tier==tier then candidates[#candidates+1]=j end end
+    if #candidates>0 then buckets[#buckets+1]={indices=candidates,weight=weights[i]};total=total+weights[i] end
+  end
+  local n=math.random(total)
+  for _,bucket in ipairs(buckets) do
+    n=n-bucket.weight
+    if n<=0 then return table.remove(pool,bucket.indices[math.random(#bucket.indices)]) end
+  end
+end
+function K.add(p,id,replaceIndex)
+  if not C.find(C.cards,id) or K.owns(p,id) then return false end
+  if #p.cards>=K.slots then
+    if type(replaceIndex)~="number" or replaceIndex%1~=0 or not p.cards[replaceIndex] then return false end
+    p.cards[replaceIndex]=id
+  else p.cards[#p.cards+1]=id end
+  return true
 end
 function K.effects(p,roll)
   local out={damage=0,pierce=0,guard=0,heal=0,triggered={}}

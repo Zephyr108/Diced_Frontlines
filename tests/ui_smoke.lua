@@ -3,7 +3,7 @@ package.path="./?.lua;"..package.path
 local files={}
 local G={}
 local noop=function() end
-for _,k in ipairs({"setColor","rectangle","setFont","printf","setLineWidth","line","clear","push","translate","scale","pop","polygon","draw","setDefaultFilter"}) do G[k]=noop end
+for _,k in ipairs({"setColor","rectangle","setFont","printf","setLineWidth","line","clear","push","translate","scale","rotate","pop","polygon","draw","setDefaultFilter"}) do G[k]=noop end
 function G.getDimensions() return 1280,720 end
 function G.newFont() return {} end
 love={
@@ -15,38 +15,49 @@ local UI=require("game.ui.ui")
 local Screens=require("game.ui.screens")
 local R=require("game.core.run")
 local B=require("game.core.battle")
+local C=require("game.data.content")
 UI.init()
-local a={data={version=2,profile=R.profile(),settings={lang="en",fullscreen=false}},screen="menu",classID="warrior",mode="campaign",save=function() end,go=function(self,s) self.screen=s end,fullscreen=noop}
+local a={data={version=3,profile=R.profile(),settings={lang="en",fullscreen=false,skin="default"}},screen="menu",classID="warrior",mode="campaign",save=function() end,go=function(self,s) self.screen=s end,fullscreen=noop,
+animate=function(self,kind,duration,after) self.anim={kind=kind,t=0,duration=duration,after=after} end}
 local checks=0
 local function draw(screen)
-  a.screen=screen
-  UI.begin(); Screens.draw(a); UI.finish()
+  a.screen=screen;UI.begin();Screens.draw(a);UI.finish()
   for _,b in ipairs(UI.buttons) do
     assert(b.x>=0 and b.y>=0 and b.x+b.w<=UI.W and b.y+b.h<=UI.H,"out of bounds control on "..screen)
     checks=checks+1
   end
 end
+local function finishAnimation()
+  local anim=a.anim;assert(anim);a.anim=nil
+  if anim.after then anim.after() end
+end
 for _,lang in ipairs({"en","pl"}) do
   a.data.settings.lang=lang
-  for _,s in ipairs({"menu","confirm","classselect","settings","collection"}) do draw(s) end
+  for _,s in ipairs({"menu","confirm","classselect","settings","collection","skins","cardcatalog","trinketcatalog"}) do draw(s) end
+  for _,tier in ipairs(require("game.core.cards").order) do a.catalogTier=tier;draw("cardcatalog") end
+  a.data.profile.bestChapter=1;draw("skins");UI.key("3");assert(a.data.settings.skin=="ivory")
   local r=R.new("warrior","campaign",a.data.profile);a.data.run=r
-  draw("run"); assert(R.chooseNode(r,1,2,a.data.profile))
-  draw("run"); UI.key("space")
-  assert(r.screen=="reward" or r.battle.turn==2)
-  draw("run")
-  R.startBattle(r,"multi"); draw("run")
-  UI.key("f2"); assert(r.battle.target==2)
-  r.battle.rerolls=1;r.player.defDie=4;r.player.cards={"ember","iron","herb"}
-  draw("run");UI.key("space");assert(r.battle.phase=="rolled")
-  draw("run");UI.key("r");assert(r.battle.rerolls==0)
-  draw("run")
-  r.screen="shop";r.gold=300;r.shop={offers={{kind="item",id="potion"},{kind="card",id="pierce"},{kind="defense",id="def_d6"},{kind="item",id="sword"},{kind="card",id="harvest"}},sold={}}
+  draw("run");assert(R.chooseNode(r,1,2,a.data.profile))
+  draw("run");UI.key("space");assert(a.anim and r.battle.phase=="rolled")
+  a.anim.t=.2;draw("run");a.anim.t=.75;draw("run")
+  finishAnimation();assert(r.screen=="reward" or r.battle.turn==2)
+  R.startBattle(r,"multi");draw("run");UI.key("f2");assert(r.battle.target==2)
+  r.battle.rerolls=1;r.player.defDie=4;r.player.cards={"ember","iron","herb","splinter","flint","bark"}
+  draw("run");UI.key("space");assert(a.anim.kind=="roll");finishAnimation();draw("run");UI.key("r");assert(a.anim.kind=="reroll_attack")
+  a.anim.t=.2;draw("run");finishAnimation();assert(r.battle.rerolls==0)
+  r.screen="shop";r.gold=300;r.shop={offers={{kind="item",id="potion"},{kind="card",id="pierce"},{kind="defense",id="def_d6"},{kind="pack",id="sealed_pack"},{kind="card",id="harvest"},{kind="trinket",id="fang"},{kind="item",id="sword"}},sold={}}
   draw("run");UI.key("2");assert(a.replaceOffer==2)
-  draw("run");UI.key("1");assert(a.replaceOffer==nil and r.player.cards[1]=="pierce")
+  draw("run");UI.key("6");assert(a.replaceOffer==nil and r.player.cards[6]=="pierce")
   draw("run");UI.key("3");assert(r.player.defDie==6)
-  draw("run");UI.key("5");assert(a.replaceOffer==5)
-  draw("run");UI.key("escape");assert(a.replaceOffer==nil)
-  r.screen="event";draw("run")
+  draw("run");UI.key("4");assert(r.screen=="pack" and a.anim.kind=="pack")
+  a.anim.t=.1;draw("run");a.anim.t=.6;draw("run");a.anim.t=1.1;draw("run");finishAnimation()
+  draw("run");UI.key("1");assert(a.replacePack==1)
+  local picked=r.pack.choices[1]
+  draw("run");UI.key("4");assert(a.replacePack==nil and r.screen=="shop" and r.player.cards[4]==picked)
+  draw("run");UI.key("6");assert(r.player.trinkets[1]=="fang")
+  draw("run");UI.key("i");assert(a.inventory);draw("run");UI.key("escape");assert(not a.inventory)
+  r.screen="event";r.event={id="altar"};draw("run");UI.key("space");assert(a.anim.kind=="event");draw("run");finishAnimation();draw("run");UI.key("space");assert(r.screen=="map")
+  r.screen="event";r.event={id="purifier",roll=12,band=3,outcome={kind="remove",amount=1}};draw("run");UI.key("1");assert(#r.player.trinkets==0 and r.screen=="map")
   r.screen="rest";draw("run")
   r.screen="reward";r.reward={kind="boss",gold=44,xp=33};draw("run")
   r.screen="final_gate";draw("run")

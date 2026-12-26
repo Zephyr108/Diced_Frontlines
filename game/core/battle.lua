@@ -1,6 +1,7 @@
 local C=require("game.data.content")
 local U=require("game.core.util")
 local Cards=require("game.core.cards")
+local Trinkets=require("game.core.trinkets")
 local B={}
 local function add(b,key,args)
   b.log[#b.log+1]={key=key,args=args or {}}
@@ -75,21 +76,37 @@ end
 function B.plan(p,roll)
   local v=roll.attack
   local cards=Cards.effects(p,v)
-  local plan={damage=v+p.atk+cards.damage,pierce=cards.pierce,guard=p.def+roll.defense+cards.guard,
+  local raw=p.die==100 and math.ceil(v/10) or v
+  local plan={damage=raw+p.atk+Trinkets.bonus(p,"atk")+cards.damage,pierce=cards.pierce,guard=p.def+Trinkets.bonus(p,"def")+roll.defense+cards.guard,
     heal=cards.heal,special=v==p.die,triggered=cards.triggered,ignoreArmor=false,splash=0}
   if plan.special then
     local id=p.class
-    plan.damage=plan.damage+p.power
+    plan.damage=plan.damage+p.power+Trinkets.bonus(p,"power")
     if id=="warrior" then plan.damage=plan.damage+8; plan.guard=plan.guard+2
     elseif id=="mage" then plan.damage=plan.damage+5; plan.ignoreArmor=true
     elseif id=="rogue" then plan.damage=plan.damage+7; plan.ignoreArmor=true
     elseif id=="barb" then plan.damage=plan.damage+12
-    elseif id=="monk" then plan.damage=plan.damage+1; plan.heal=plan.heal+1
+    elseif id=="monk" then plan.damage=plan.damage+20; plan.heal=plan.heal+8; plan.guard=plan.guard+4
     elseif id=="paladin" then plan.damage=plan.damage+5; plan.guard=plan.guard+5
     elseif id=="ranger" then plan.damage=plan.damage+4; plan.splash=math.ceil(v/2)+math.floor(p.power/2)
     elseif id=="necromancer" then plan.damage=plan.damage+4; plan.ignoreArmor=true; plan.heal=plan.heal+2 end
   end
   return plan
+end
+-- Cosmetic preview: identify survivors that will counter after the same attack plan.
+function B.counterTargets(b,p)
+  if not b.roll then return {} end
+  local plan=B.plan(p,b.roll);local survivors={}
+  local primary=target(b,b.roll.target)
+  for i,e in ipairs(b.enemies) do
+    if e.hp>0 then
+      local dealt=0
+      if e==primary then dealt=math.max(0,plan.damage-(plan.ignoreArmor and 0 or e.armor+e.armorBonus))+plan.pierce
+      elseif plan.splash>0 then dealt=math.max(0,plan.splash-e.armor-e.armorBonus) end
+      if e.hp>dealt then survivors[i]=true end
+    end
+  end
+  return survivors
 end
 function B.ready(b) return b.phase=="rolled" and b.roll~=nil end
 function B.commit(b,p)

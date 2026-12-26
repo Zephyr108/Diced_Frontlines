@@ -1,6 +1,8 @@
 local Codec=require("game.core.codec")
 local R=require("game.core.run")
 local C=require("game.data.content")
+local Cards=require("game.core.cards")
+local Trinkets=require("game.core.trinkets")
 local S={}
 local function validProfile(data)
   if type(data)~="table" or type(data.profile)~="table" or type(data.profile.flags)~="table" or data.profile.version~=1 or type(data.settings)~="table" then return false end
@@ -9,20 +11,25 @@ local function validProfile(data)
   return type(data.settings.fullscreen)=="boolean"
 end
 local function valid(data)
-  if not validProfile(data) or data.version~=2 then return false end
+  if not validProfile(data) or data.version~=3 then return false end
+  for _,k in ipairs({"specials","packs","events"}) do if type(data.profile[k])~="number" then return false end end
+  if not C.find(C.skins,data.settings.skin) then return false end
   local r=data.run
   if r then
-    if type(r)~="table" or r.version~=2 or type(r.player)~="table" or type(r.map)~="table" or type(r.map.rows)~="table" or type(r.map.path)~="table" or type(r.map.row)~="number" or type(r.map.lane)~="number" then return false end
+    if type(r)~="table" or r.version~=3 or type(r.player)~="table" or type(r.map)~="table" or type(r.map.rows)~="table" or type(r.map.path)~="table" or type(r.map.row)~="number" or type(r.map.lane)~="number" then return false end
     if r.mode~="campaign" and r.mode~="endless" then return false end
     for _,k in ipairs({"gold","chapter","wins"}) do if type(r[k])~="number" then return false end end
     local p=r.player
     for _,k in ipairs({"hp","maxhp","atk","def","power","reroll","level","xp","die","defDie"}) do if type(p[k])~="number" then return false end end
     local class=C.find(C.classes,p.class)
     if not class or p.die~=class.die or not ({[0]=true,[4]=true,[6]=true,[8]=true})[p.defDie] then return false end
-    if type(p.items)~="table" or type(p.cards)~="table" or #p.cards>3 then return false end
+    if type(p.items)~="table" or type(p.cards)~="table" or #p.cards>Cards.slots then return false end
     local seen={}
     for _,id in ipairs(p.cards) do if not C.find(C.cards,id) or seen[id] then return false end; seen[id]=true end
-    local screens={map=true,battle=true,shop=true,event=true,rest=true,reward=true,final_gate=true,result=true}
+    if type(p.trinkets)~="table" or #p.trinkets>Trinkets.slots then return false end
+    seen={}
+    for _,id in ipairs(p.trinkets) do if not C.find(C.trinkets,id) or seen[id] then return false end;seen[id]=true end
+    local screens={map=true,battle=true,shop=true,pack=true,event=true,rest=true,reward=true,final_gate=true,result=true}
     if not screens[r.screen] then return false end
     if r.screen=="battle" then
       local b=r.battle
@@ -32,11 +39,21 @@ local function valid(data)
         if type(roll)~="table" or type(roll.attack)~="number" or roll.attack<1 or roll.attack>p.die or roll.attack%1~=0 or type(roll.defense)~="number" or roll.defense<0 or roll.defense>p.defDie or (p.defDie>0 and roll.defense<1) or not b.enemies[roll.target] then return false end
       end
     end
-    if r.screen=="shop" then
+    if r.screen=="shop" or r.screen=="pack" then
       if type(r.shop)~="table" or type(r.shop.offers)~="table" or type(r.shop.sold)~="table" then return false end
       for _,offer in ipairs(r.shop.offers) do
-        if type(offer)~="table" or not ({item=true,card=true,defense=true})[offer.kind] or not R.offerEntry(offer) then return false end
+        if type(offer)~="table" or not ({item=true,card=true,defense=true,pack=true,trinket=true})[offer.kind] or not R.offerEntry(offer) then return false end
       end
+    end
+    if r.screen=="pack" then
+      if type(r.pack)~="table" or type(r.pack.choices)~="table" or #r.pack.choices~=3 then return false end
+      local seenCards={}
+      for _,id in ipairs(r.pack.choices) do if not C.find(C.cards,id) or seenCards[id] or Cards.owns(p,id) then return false end;seenCards[id]=true end
+    end
+    if r.screen=="event" then
+      local e=r.event
+      if type(e)~="table" or not C.find(C.events,e.id) then return false end
+      if e.roll and (type(e.roll)~="number" or e.roll<1 or e.roll>p.die or e.roll%1~=0 or type(e.outcome)~="table" or not ({hurt=true,heal=true,gold=true,losegold=true,atk=true,power=true,trinket=true,remove=true})[e.outcome.kind] or type(e.outcome.amount)~="number") then return false end
     end
     if r.screen=="reward" and type(r.reward)~="table" then return false end
   end
@@ -48,22 +65,24 @@ local function read(path)
   if valid(d) then return d,bytes end
 end
 function S.load()
-  local data=read("progress_v02.df2") or read("progress_v02.backup.df2")
+  local data=read("progress_v03.df2") or read("progress_v03.backup.df2")
   if data then return data end
-  -- Older rules are incompatible with current battles, but preserve permanent progress/settings.
-  for _,path in ipairs({"progress.df2","progress.backup.df2"}) do
+  -- New combat/equipment rules invalidate active 0.1/0.2 runs; preserve permanent progress.
+  for _,path in ipairs({"progress_v02.df2","progress_v02.backup.df2","progress.df2","progress.backup.df2"}) do
     local old=Codec.decode(love.filesystem.read(path))
-    if type(old)=="table" and old.version==1 and validProfile(old) then
-      return {version=2,profile=old.profile,settings=old.settings}
+    if type(old)=="table" and (old.version==1 or old.version==2) and validProfile(old) then
+      old.profile.specials=0;old.profile.packs=0;old.profile.events=0
+      old.settings.skin="default"
+      return {version=3,profile=old.profile,settings=old.settings}
     end
   end
-  return {version=2,profile=R.profile(),settings={lang="en",fullscreen=false}}
+  return {version=3,profile=R.profile(),settings={lang="en",fullscreen=false,skin="default"}}
 end
 function S.write(data)
   local ok,encoded=pcall(Codec.encode,data)
   if not ok or not valid(data) then return false end
-  local _,old=read("progress_v02.df2")
-  if old and not love.filesystem.write("progress_v02.backup.df2",old) then return false end
-  return love.filesystem.write("progress_v02.df2",encoded)==true
+  local _,old=read("progress_v03.df2")
+  if old and not love.filesystem.write("progress_v03.backup.df2",old) then return false end
+  return love.filesystem.write("progress_v03.df2",encoded)==true
 end
 return S

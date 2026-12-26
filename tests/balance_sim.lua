@@ -39,7 +39,7 @@ local function run(class,seed)
       if p.hp/p.maxhp<.74 then choice=1
       elseif p.def<R.maxGuard then choice=3 end
       assert(R.reward(r,choice))
-    elseif r.screen=="event" then assert(R.event(r,p.hp/p.maxhp<.55 and 3 or 1))
+    elseif r.screen=="event" then assert(R.rollEvent(r,profile));assert(R.finishEvent(r,r.event.outcome.kind=="remove" and 0 or nil))
     elseif r.screen=="rest" then assert(R.rest(r,p.hp/p.maxhp<.8 and 1 or 2))
     elseif r.screen=="shop" then
       -- Buy most useful affordable stock first, no cheating.
@@ -53,7 +53,9 @@ local function run(class,seed)
               local rule=Cards.rule(it,p.die)
               s=3+(rule.last-rule.first+1)/p.die*rule.amount
               if it.effect=="guard" then s=s+1.5 end
-              if #p.cards==3 then s=0 end
+              if #p.cards>=Cards.slots then s=0 end
+            elseif o.kind=="pack" then s=(#p.cards<Cards.slots and r.gold>=it.cost+3) and 6.5 or 0
+            elseif o.kind=="trinket" then s=it.stat=="def" and 8 or it.stat=="atk" and 7 or it.stat=="maxhp" and 6 or 3
             elseif it.stat=="heal" then s=p.hp/p.maxhp<.65 and 14 or 0
             elseif it.stat=="atk" then s=6
             elseif it.stat=="def" then s=6
@@ -64,7 +66,17 @@ local function run(class,seed)
           end
         end
         if not best then break end
-        assert(R.buy(r,best,replace))
+        assert(R.buy(r,best,replace,profile))
+        if r.screen=="pack" then
+          local choice,bestValue
+          for j,id in ipairs(r.pack.choices) do
+            local it=C.find(C.cards,id);local rule=Cards.rule(it,p.die)
+            local value=(rule.last-rule.first+1)/p.die*rule.amount
+            if it.effect=="guard" then value=value+1.5 end
+            if not bestValue or value>bestValue then choice,bestValue=j,value end
+          end
+          assert(R.pickPack(r,choice))
+        end
         if p.defDie>0 then acquired=true end
       end
       assert(R.leaveShop(r))
