@@ -1,12 +1,14 @@
 local Save=require("game.core.save")
 local UI=require("game.ui.ui")
 local Screens=require("game.ui.screens")
+local R=require("game.core.run")
+local SFX=require("game.core.sfx")
 local Game={screen="menu",classID="warrior",mode="campaign"}
 function Game:save()
   self.saveError=not Save.write(self.data)
 end
 function Game:go(screen)
-  self.screen=screen; self.seedEditing=nil; if love.keyboard and love.keyboard.setTextInput then love.keyboard.setTextInput(false) end; self.replaceOffer=nil; self.replacePack=nil; self.replaceReward=nil; self.inventory=nil; self.anim=nil; UI.focus=0; UI.buttons={}
+  self.screen=screen; self.seedEditing=nil; if love.keyboard and love.keyboard.setTextInput then love.keyboard.setTextInput(false) end; self.replaceOffer=nil; self.replacePack=nil; self.replaceReward=nil; self.inventory=nil; self.anim=nil;self.logOpen=nil;self.rewardClock=nil; UI.focus=0; UI.buttons={}
   if self.data then self:save() end
 end
 function Game:fullscreen()
@@ -26,17 +28,29 @@ end
 function Game:animate(kind,duration,after)
   if self.anim then return false end
   self.anim={kind=kind,t=0,duration=duration,after=after}
+  if kind=="dice" then SFX.play("dice",self.data.settings) end
   UI.focus=0;UI.buttons={}
   return true
 end
 function love.update(dt)
-  local a=Game.anim
-  if not a then return end
-  a.t=a.t+dt
-  if a.t>=a.duration then
-    Game.anim=nil;UI.buttons={}
-    if a.after then a.after() end
+  local a=Game.anim;local speed=Game.data.settings.speed or 1
+  if a then
+    a.t=a.t+dt*speed
+    if a.kind=="combat" then
+      if a.t>=.22 and not a.hitSound then a.hitSound=true;SFX.play("hit",Game.data.settings) end
+      if a.t>=.49 and not a.blockSound then
+        a.blockSound=true;local b=Game.data.run.battle
+        for _,h in ipairs(b.last.incoming or {}) do if h.blocked>0 then SFX.play("block",Game.data.settings);break end end
+      end
+    end
+    if a.t>=a.duration then Game.anim=nil;UI.buttons={};if a.after then a.after() end end
+    return
   end
+  local r=Game.data.run
+  if Game.screen=="run" and r and r.screen=="reward" and r.reward.stage=="done" and not Game.inventory then
+    Game.rewardClock=(Game.rewardClock or 0)+dt*speed
+    if Game.rewardClock>=1.15 then R.reward(r);Game.rewardClock=nil;Game:save();UI.buttons={};UI.focus=0 end
+  else Game.rewardClock=nil end
 end
 function love.draw()
   UI.begin(); Screens.draw(Game); UI.finish()

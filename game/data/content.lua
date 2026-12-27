@@ -57,7 +57,7 @@ C.cards={
  {id="scorch",en="Scorch",pl="Przypalenie",tier="uncommon",cost=24,effect="burn",amount=3,band="high"},
  {id="thorn",en="Thorn Plate",pl="Ciernista płyta",tier="uncommon",cost=25,effect="guard",amount=4,band="mid"},
  {id="pierce",en="Piercing Rune",pl="Runa przebicia",tier="rare",cost=32,effect="pierce",amount=5,band="mid"},
- {id="ash_ward",en="Ward of Ash",pl="Popielna osłona",tier="rare",cost=34,effect="guard",amount=5,band="low"},
+ {id="ash_ward",en="Ward of Ash",pl="Popielna osłona",tier="rare",cost=38,effect="guard",amount=5,band="low",reroll=true},
  {id="blood",en="Blood Rune",pl="Krwawa runa",tier="rare",cost=36,effect="lifesteal",amount=6,band="high"},
  {id="execution",en="Execution Mark",pl="Znak egzekucji",tier="rare",cost=34,effect="damage",amount=6,band="high"},
  {id="soulflare",en="Soulflare",pl="Płomień duszy",tier="epic",cost=52,effect="burn",amount=5,band="high"},

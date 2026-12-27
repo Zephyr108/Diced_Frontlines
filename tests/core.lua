@@ -1,6 +1,7 @@
 package.path="./?.lua;"..package.path
 local C=require("game.data.content")
 local B=require("game.core.battle")
+local Actions=require("game.data.actions")
 local R=require("game.core.run")
 local Map=require("game.core.map")
 local Status=require("game.core.status")
@@ -62,7 +63,7 @@ end
 check(R.chooseNode(r,1,3,profile))
 local b=r.battle;check(b.phase=="ready" and b.roll==nil)
 check(not B.commit(b,r.player))
-check(B.roll(b,r.player));check(not B.roll(b,r.player))
+check(not B.roll(b,r.player));check(B.selectAction(b,r.player,"slash"));check(B.roll(b,r.player));check(not B.roll(b,r.player))
 check(not B.reroll(b,r.player))
 b.rerolls=1;r.player.defDie=4;b.roll.defense=3
 check(B.reroll(b,r.player) and b.rerolls==0 and b.roll.defense==3)
@@ -121,6 +122,7 @@ local function finishReward(run)
     if q.stage=="drop" then
       check(R.pickReward(run,1,#run.player.cards>=Cards.slots and 1 or nil))
     elseif q.stage=="level" then check(R.pickLevel(run,1))
+    elseif q.stage=="skill" then check(R.pickSkill(run,1))
     else check(R.reward(run)) end
   end
 end
@@ -148,7 +150,7 @@ for chapter=1,3 do
 end
 check(camp.screen=="final_gate" and profile.flags.chapter)
 check(R.enterFinal(camp,profile));finishBattle(camp,profile);finishReward(camp);check(camp.outcome=="won" and profile.flags.campaign and profile.wins==1)
-local data={version=5,profile=profile,settings={lang="en",fullscreen=false,skin="default"},run=monk}
+local data={version=6,profile=profile,settings={lang="en",fullscreen=false,skin="default",speed=1,sound=true},run=monk}
 check(Achievements.equip(data,"ivory") and Achievements.skin(data).id=="ivory")
 check(Achievements.equip(data,"obsidian"))
 check(not Achievements.equip(data,"aurora"))
@@ -158,13 +160,13 @@ local mem={}
 love={filesystem={read=function(path)return mem[path] end,write=function(path,bytes)mem[path]=bytes;return true end}}
 local Save=require("game.core.save")
 mem["progress_v02.df2"]=Codec.encode({version=2,profile=profile,settings={lang="pl",fullscreen=true},run={version=2}})
-local migrated=Save.load();check(migrated.version==5 and not migrated.run and migrated.settings.lang=="pl")
+local migrated=Save.load();check(migrated.version==6 and not migrated.run and migrated.settings.lang=="pl")
 -- Open pack save roundtrip and rollback.
 shop.screen="shop";shop.shop={offers={{kind="pack",id="sealed_pack"}},sold={}};check(R.buy(shop,1,nil,profile))
 data.run=shop;check(Save.write(data));local loaded=Save.load()
 check(loaded.run.screen=="pack" and loaded.run.pack.choices[1]==shop.pack.choices[1] and loaded.settings.skin=="violet")
 local oldGold=shop.gold;shop.gold=555;check(Save.write(data));check(Save.load().run.gold==555)
-mem["progress_v05.df2"]="bad";check(Save.load().run.gold==oldGold and mem["progress_v02.df2"]~=nil)
+mem["progress_v06.df2"]="bad";check(Save.load().run.gold==oldGold and mem["progress_v02.df2"]~=nil)
 -- Verify effects, curses, full-slot rewards, fixed choices and exact-once state.
 local e={hp=30,status={}}
 Status.apply(e,"poison",3);check(Status.tick(e,"poison")==3 and e.hp==27)
@@ -193,7 +195,7 @@ for _,id in ipairs(test.reward.choices) do local t=C.find(C.cards,id).tier;check
 data.run=test;check(Save.write(data));local rr=Save.load().run
 check(rr.reward.choices[1]==chosen and rr.reward.levels==2)
 check(not R.reward(rr));check(R.pickReward(rr,1));check(not R.pickReward(rr,1));check(rr.reward.stage=="level")
-check(#rr.reward.levelOptions==3 and Save.write({version=5,profile=profile,settings=data.settings,run=rr}))
+check(#rr.reward.levelOptions==3 and Save.write({version=6,profile=profile,settings=data.settings,run=rr}))
 local levelCopy=Save.load().run;check(levelCopy.reward.levelOptions[1]==rr.reward.levelOptions[1])
 check(R.pickLevel(rr,1) and rr.reward.levels==1);check(R.pickLevel(rr,1) and rr.reward.stage=="done")
 check(not R.pickLevel(rr,1));check(R.reward(rr) and rr.chapter==2 and rr.player.hp==rr.player.maxhp)
@@ -207,12 +209,12 @@ check(dropCount>440 and dropCount<560,"25% drop")
 -- v0.3 migration preserves counters and selected skin, not the old active run.
 local old03={version=3,profile=R.profile(),settings={lang="pl",fullscreen=true,skin="ember"},run={version=3}}
 old03.profile.specials=11;old03.profile.packs=7;mem["progress_v03.df2"]=Codec.encode(old03)
-mem["progress_v05.df2"]=nil;mem["progress_v05.backup.df2"]=nil
-local m03=Save.load();check(m03.version==5 and not m03.run and m03.profile.specials==11 and m03.profile.packs==7 and m03.settings.skin=="ember")
+mem["progress_v06.df2"]=nil;mem["progress_v06.backup.df2"]=nil
+local m03=Save.load();check(m03.version==6 and not m03.run and m03.profile.specials==11 and m03.profile.packs==7 and m03.settings.skin=="ember")
 local oldBytes=mem["progress_v03.df2"]
 local statusRun=R.new("warrior","campaign",profile);R.startBattle(statusRun,"battle")
 Status.apply(statusRun.battle.enemies[1],"poison",4)
-check(R.beginRoll(statusRun))
+check(B.selectAction(statusRun.battle,statusRun.player,Actions.list(statusRun.player)[1].id));check(R.beginRoll(statusRun))
 data.run=statusRun;check(Save.write(data));local hydrated=Save.load().run
 check(hydrated.battle.enemies[1].status.poison.amount==4 and hydrated.battle.enemies[1].status.poison.turns==3 and hydrated.battle.roll.attack==statusRun.battle.roll.attack)
 check(mem["progress_v03.df2"]==oldBytes)
@@ -230,7 +232,7 @@ check(equal(a1.map,a2.map) and a1.seed==a2.seed)
 check(equal(R.chapterMap(a1.seed,2),R.chapterMap(a2.seed,2)))
 check(R.chooseNode(a1,1,3,p1) and R.chooseNode(a2,1,3,p2))
 check(equal(a1.battle,a2.battle))
-check(R.beginRoll(a1) and R.beginRoll(a2) and equal(a1.battle.roll,a2.battle.roll))
+check(B.selectAction(a1.battle,a1.player,Actions.list(a1.player)[1].id) and B.selectAction(a2.battle,a2.player,Actions.list(a2.player)[1].id));check(R.beginRoll(a1) and R.beginRoll(a2) and equal(a1.battle.roll,a2.battle.roll))
 a2=Codec.decode(Codec.encode(a2))
 check(R.commit(a1,p1) and R.commit(a2,p2) and equal(a1,a2))
 R.openShop(a1,p1);R.openShop(a2,p2);check(equal(a1.shop,a2.shop))
@@ -249,9 +251,9 @@ check(Trinkets.add(pl,"phoenix"))
 local hp=pl.maxhp;check(Trinkets.add(pl,"cursed_mirror") and pl.maxhp==hp-10)
 check(Trinkets.remove(pl,#pl.trinkets)=="cursed_mirror" and pl.maxhp==hp)
 pl.cards={};pl.hp=1;pl.atk=0;pl.def=0
-local fight=B.new(r5,"battle");fight.enemies[1].intent=999;fight.phase="rolled";fight.roll={attack=1,defense=0,target=1}
+local fight=B.new(r5,"battle");fight.enemies[1].intent=999;fight.enemies[1].intentKind="attack";fight.phase="rolled";fight.roll={attack=1,defense=0,target=1}
 check(B.commit(fight,pl)=="next" and pl.revived and pl.hp>0)
-fight.enemies[1].intent=999;fight.phase="rolled";fight.roll={attack=1,defense=0,target=1};check(B.commit(fight,pl)=="lost")
+fight.enemies[1].intent=999;fight.enemies[1].intentKind="attack";fight.phase="rolled";fight.roll={attack=1,defense=0,target=1};check(B.commit(fight,pl)=="lost")
 pl.hp=pl.maxhp;pl.def=999
 local lich=B.new(r5,"boss");lich.enemies[1].hp=math.floor(lich.enemies[1].maxhp*.5)
 lich.phase="rolled";lich.roll={attack=1,defense=0,target=1}
@@ -260,7 +262,7 @@ local final=B.new(r5,"final");final.enemies[1].hp=math.floor(final.enemies[1].ma
 final.phase="rolled";final.roll={attack=1,defense=0,target=1}
 check(B.commit(final,pl)=="next" and final.enemies[1].bossPhase==3)
 r5.chapter=2;pl.hp=pl.maxhp;pl.def=0
-local infernal=B.new(r5,"boss");infernal.enemies[1].hp=math.floor(infernal.enemies[1].maxhp*.5);infernal.enemies[1].intent=5
+local infernal=B.new(r5,"boss");infernal.enemies[1].hp=math.floor(infernal.enemies[1].maxhp*.5);infernal.enemies[1].intent=5;infernal.enemies[1].intentKind="special"
 infernal.phase="rolled";infernal.roll={attack=1,defense=0,target=1}
 check(B.commit(infernal,pl)=="next" and infernal.enemies[1].bossPhase==2 and infernal.playerBurn.turns==1)
 r5.chapter=3;pl.hp=pl.maxhp;pl.def=999
@@ -281,7 +283,7 @@ for seed=1,350 do
  visit(1,3,1,0);check(routes>0 and max>min)
 end
 local legacy={version=4,profile={version=1,flags={chapter=true},runs=8,wins=1,battles=52,bestChapter=3,bestEndless=2,specials=15,packs=5,events=12},settings={lang="en",fullscreen=false,skin="ember"},run={version=4}}
-mem["progress_v05.df2"]=nil;mem["progress_v05.backup.df2"]=nil;mem["progress_v04.df2"]=Codec.encode(legacy)
-local migrated05=Save.load();check(migrated05.version==5 and not migrated05.run and migrated05.profile.difficulty==2 and migrated05.profile.flags.battles10 and migrated05.profile.flags.events10 and migrated05.settings.skin=="ember")
+mem["progress_v06.df2"]=nil;mem["progress_v06.backup.df2"]=nil;mem["progress_v04.df2"]=Codec.encode(legacy)
+local migrated05=Save.load();check(migrated05.version==6 and not migrated05.run and migrated05.profile.difficulty==2 and migrated05.profile.flags.battles10 and migrated05.profile.flags.events10 and migrated05.settings.skin=="ember")
 print("Normal card drops: "..dropCount.."/2000")
 print("Core checks passed: "..tests.."; defense offers "..defenseCount.."/"..n)

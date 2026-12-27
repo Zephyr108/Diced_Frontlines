@@ -92,3 +92,10 @@ Nie kopiujemy konkretnych postaci, poziomów ani zasobów z innych gier. Inspira
 - [x] Standard, Weteran, Koszmar; nowe odblokowywane karty, trinkiety i skiny.
 - [x] Migracja metaprogresji, symulacje kampanii, testy tras i zapisów.
 - [ ] Ręczne testy (zwłaszcza czytelność mapy i fazy bossów), wyważenie synergii, grafiki i animacje.
+
+## 0.6 — Combat overhaul (wdrożone)
+- Akcja przed rzutem, 8 zestawów klasowych, pasywki, wykorzystanie słabych rzutów, energia 0–6, cooldowny i wybór umiejętności na poziomach 3/5.
+- Dokładne intencje, ataki ładowane i przerwania, maksymalnie trzy cele, 4 statusy kontroli, unikalne fazy bossów.
+- Arena, animacje kości i ataku, efekty trafień i specjalne, SFX, kontrola tempa i log.
+- Zamiast osobnego ekranu nagród: toast i automatyczna mapa; wybory na arenie.
+- Następne: playtest na Windows/macOS, właściwy pixel art, sprite-sheety i oprawa dźwiękowa, dopracowanie interfejsu po obserwacji gracza, finalny balans i przygotowanie dystrybucji.

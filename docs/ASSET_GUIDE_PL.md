@@ -120,3 +120,16 @@ Nowe trinkiety (assets/trinkets/<id>.png):
 - venom_fang, cinder_core, razor_hook, blood_amulet, phoenix, gambler_coin, hourglass, cursed_mirror, guardian_crest, fate_prism
 
 Nowe skiny: jade, crimson, storm. Ścieżki assets/dice/skins/<skin>/d<liczba>.png; dokładnie te same typy kości jak 0.3. Statusy i fazy bossów mają tekstową informację; docelowe ikony/sprite'y i efekty do ustalenia. W bestiariuszu gra używa tych samych obrazów przeciwników. Stare ścieżki pozostają działające.
+
+## Zmiany w 0.6 – arena i animacje
+Stare nazwy plików nadal działają. Nowe, **opcjonalne** warianty pozy:
+- assets/characters/<id>_idle.png, <id>_attack.png, <id>_hurt.png, <id>_special.png
+- assets/enemies/<id>_idle.png, <id>_attack.png, <id>_hurt.png
+- assets/characters/servant.png — sługa Nekromanty.
+- assets/ui/<id_akcji>.png — ikonki nagród umiejętności.
+- assets/backgrounds/crypt.png, inferno.png, forge.png, final.png — tło areny.
+Wszystkie sprite'y z przezroczystym tłem; zalecane 128×128 lub 192×192 px, jedna stała stopa/punkt kotwiczenia, bohater patrzy w prawo, wrogowie w lewo. Brak pliku pozy powoduje użycie istniejącego <id>.png, a brak bazowego sprite'a — kodowego placeholdera. Klatki animacji i finalna grafika pozostają następnym etapem. Kość, ruch, pociski, zamach, odrzut, błysk, liczby i efekty specjalne są animowane kodem.
+- assets/audio/dice.wav — dźwięk rzutu
+- assets/audio/hit.wav — dźwięk trafienia
+- assets/audio/block.wav — dźwięk bloku
+Dźwięki z oryginalnie wygenerowanej paczki SFX, przycięte i z krótkim wygaszeniem. Brak muzyki; można ją dodać później.

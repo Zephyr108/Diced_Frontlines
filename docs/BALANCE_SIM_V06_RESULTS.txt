@@ -1,0 +1,11 @@
+warrior      ch1  98%  ch2  91%  ch3  77%  win  62%  def die  91%
+mage         ch1  97%  ch2  93%  ch3  74%  win  62%  def die  89%
+rogue        ch1  95%  ch2  89%  ch3  73%  win  56%  def die  89%
+barb         ch1  97%  ch2  94%  ch3  80%  win  73%  def die  90%
+monk         ch1 100%  ch2  97%  ch3  80%  win  64%  def die  94%
+paladin      ch1 100%  ch2  99%  ch3  71%  win  59%  def die  93%
+ranger       ch1  94%  ch2  85%  ch3  72%  win  60%  def die  83%
+necromancer  ch1  99%  ch2  94%  ch3  79%  win  57%  def die  89%
+Warrior difficulty 2 wins 85/200
+Warrior difficulty 3 wins 26/200
+Save/reload deterministic campaign comparisons: 40

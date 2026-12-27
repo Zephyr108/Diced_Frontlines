@@ -7,6 +7,7 @@ local Trinkets=require("game.core.trinkets")
 local Events=require("game.core.events")
 local RNG=require("game.core.rng")
 local Progress=require("game.core.progress")
+local A=require("game.data.actions")
 local R={}
 R.maxGuard=4; R.maxPower=6
 function R.profile()
@@ -24,10 +25,10 @@ function R.new(classID,mode,profile,seed,difficulty)
   if type(difficulty)~="number" or difficulty%1~=0 or difficulty<1 or difficulty>profile.difficulty then return nil end
   local c=C.find(C.classes,classID)
   if not c or not R.unlocked(c,profile) or (mode~="campaign" and mode~="endless") then return nil end
-  local p={class=c.id,hp=c.hp,maxhp=c.hp,die=c.die,defDie=0,atk=c.atk,def=c.def,power=0,reroll=0,level=1,xp=0,goldBonus=0,items={},cards={},trinkets={},unlocks=U.copy(profile.flags),revived=false}
+  local p={class=c.id,hp=c.hp,maxhp=c.hp,die=c.die,defDie=0,atk=c.atk,def=c.def,power=0,reroll=0,level=1,xp=0,goldBonus=0,items={},cards={},trinkets={},unlocks=U.copy(profile.flags),revived=false,skills={}}
   profile.runs=profile.runs+1
   local n=RNG.seed(seed)
-  local r={version=5,mode=mode,chapter=1,screen="map",gold=20,wins=0,player=p,seed=n,rng=n,difficulty=difficulty,rooms=0,turns=0,specials=0,damage=0}
+  local r={version=6,mode=mode,chapter=1,screen="map",gold=20,wins=0,player=p,seed=n,rng=n,difficulty=difficulty,rooms=0,turns=0,specials=0,damage=0}
   r.map=R.chapterMap(r.seed,r.chapter)
   return r
 end
@@ -154,7 +155,9 @@ local function addXP(p,n)
 end
 -- One click normally rolls and resolves; an available Relic pauses for a keep/reroll choice.
 function R.roll(r,profile)
-  if r.screen~="battle" or not Battle.roll(r.battle,r.player) then return false end
+  if r.screen~="battle" then return false end
+  if not r.battle.selected then Battle.selectAction(r.battle,r.player,A.list(r.player)[1].id) end
+  if not Battle.roll(r.battle,r.player) then return false end
   if r.battle.rerolls==0 or r.player.die==1 then return R.commit(r,profile) end
   return true
 end
@@ -249,7 +252,15 @@ function R.pickLevel(r,choice)
   elseif stat=="def" then p.def=math.min(R.maxGuard,p.def+option.amount)
   elseif stat=="power" then p.power=math.min(R.maxPower,p.power+option.amount)
   else p[stat]=(p[stat] or 0)+option.amount end
-  q.levels=q.levels-1;nextRewardStage(r);return true
+  local earned=p.level-q.levels+1
+  q.levels=q.levels-1
+  if A.learnLevels[earned] then local pool=A.learnOptions(p);if #pool>0 then q.stage="skill";q.skillOptions=pool;q.levelOptions=nil;return true end end
+  nextRewardStage(r);return true
+end
+function R.pickSkill(r,i)
+  if r.screen~="reward" or r.reward.stage~="skill" then return false end
+  local q=r.reward;local id=q.skillOptions[i];if not id or not A.learnEntry(r.player,id) or A.find(r.player,id) then return false end
+  r.player.skills[#r.player.skills+1]=id;q.skillOptions=nil;nextRewardStage(r);return true
 end
 function R.reward(r)
   if r.screen~="reward" or r.reward.stage~="done" then return false end
@@ -274,7 +285,7 @@ function R.abandon(r,profile)
   if r and not r.recorded then Progress.finish(profile,r,"abandoned") end
 end
 -- All gameplay rolls are scoped to this run's serialized RNG.
-for _,key in ipairs({"startBattle","openShop","chooseNode","buy","rollEvent","roll","reroll","beginRoll","beginReroll","commit","prepareReward","pickReward","pickLevel","reward","enterFinal"}) do
+for _,key in ipairs({"startBattle","openShop","chooseNode","buy","rollEvent","roll","reroll","beginRoll","beginReroll","commit","prepareReward","pickReward","pickLevel","pickSkill","reward","enterFinal"}) do
   local fn=R[key]
   R[key]=function(r,...) return U.withRun(r,fn,...) end
 end

@@ -2,6 +2,7 @@
 package.path="./?.lua;"..package.path
 local C=require("game.data.content")
 local B=require("game.core.battle")
+local Actions=require("game.data.actions")
 local R=require("game.core.run")
 local Map=require("game.core.map")
 local Cards=require("game.core.cards")
@@ -33,7 +34,18 @@ local function run(class,seed,difficulty,audit)
     elseif r.screen=="battle" then
       if r.battle.phase=="ready" then
         local best=1;for i,e in ipairs(r.battle.enemies) do if e.hp>0 and (r.battle.enemies[best].hp<=0 or e.hp<r.battle.enemies[best].hp) then best=i end end
-        B.selectTarget(r.battle,best);assert(R.roll(r,profile))
+        B.selectTarget(r.battle,best)
+        local b=r.battle;local enemy=b.enemies[best];local incoming=0
+        for _,e in ipairs(b.enemies) do if e.hp>0 then incoming=incoming+B.intent(e) end end
+        local chosen,score
+        for _,a in ipairs(Actions.list(p)) do if B.canAction(b,p,a.id) then
+          local avg=math.ceil(p.die/2);local plan=B.plan(p,{attack=avg,defense=math.floor((p.defDie+1)/2),target=best,action=a.id},enemy,b)
+          local kill=plan.damage+plan.pierce-enemy.armor-enemy.armorBonus>=enemy.hp
+          local v=math.min(enemy.hp,plan.damage+plan.pierce-enemy.armor-enemy.armorBonus)+math.min(incoming,plan.guard)*1.25+math.min(p.maxhp-p.hp,plan.heal+plan.lifesteal)*1.25
+          v=v+(a.interrupt and (enemy.intentKind=="charge" or enemy.intentKind=="heavy") and 12 or 0)+(a.stun and B.intent(enemy)*.8 or 0)+(a.freeze and B.intent(enemy)*.45 or 0)+(a.poison or 0)+(a.burn or 0)+(a.bleed or 0)+(a.splash or 0)*(#b.enemies-1)*.7+(kill and 4 or 0)-a.cost*1.1
+          if not score or v>score then score=v;chosen=a.id end
+        end end
+        assert(B.selectAction(b,p,chosen));assert(R.roll(r,profile))
       else
         if r.battle.rerolls>0 and r.battle.roll.attack<(p.die+1)/2 then assert(R.reroll(r,profile))
         else assert(R.commit(r,profile)) end
@@ -52,6 +64,7 @@ local function run(class,seed,difficulty,audit)
           if not best or value>best then choice,best=i,value end
         end
         assert(R.pickReward(r,choice,#p.cards>=Cards.slots and math.random(#p.cards) or nil))
+      elseif q.stage=="skill" then assert(R.pickSkill(r,1))
       elseif q.stage=="level" then
         local choice,best
         for i,id in ipairs(q.levelOptions) do
@@ -105,7 +118,7 @@ local function run(class,seed,difficulty,audit)
     elseif r.screen=="final_gate" then assert(R.enterFinal(r,profile))
     else error(r.screen) end
     if audit then
-      local data={version=5,profile=profile,run=r,settings={lang="en",fullscreen=false,skin="default"}}
+      local data={version=6,profile=profile,run=r,settings={lang="en",fullscreen=false,skin="default",speed=1,sound=true}}
       assert(Save.valid(data),"invalid save at "..r.screen)
       if steps%7==0 then
         local copy=Codec.decode(Codec.encode(data));assert(copy and Save.valid(copy));r=copy.run;profile=copy.profile
