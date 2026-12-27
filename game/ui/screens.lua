@@ -42,7 +42,7 @@ function S.menu()
   UI.text("FRONTLINES",64,217,640,"hero","white")
   UI.text(T("A tactical journey through a world ruled by chance.","Taktyczna wyprawa przez świat rządzony przez los."),68,309,570,"medium","muted")
   UI.line(68,380,606,380,"gold",2)
-  UI.text("2.0  /  "..T("Prototype 0.3","Prototyp 0.3"),68,394,550,"small","muted")
+  UI.text("2.0  /  "..T("Prototype 0.4","Prototyp 0.4"),68,394,550,"small","muted")
   local live=A.data.run and A.data.run.screen~="result"
   local list={
     {T("New run","Nowa rozgrywka"),function() A:go(live and "confirm" or "classselect") end,"n"},
@@ -137,41 +137,42 @@ function S.skins()
   end
   back(nil,function() A:go("collection") end)
 end
-local labels={battle={"Battle","Walka"},multi={"Ambush","Zasadzka"},shop={"Shop","Sklep"},elite={"Mini-boss","Miniboss"},event={"Event","Wydarzenie"},rest={"Camp","Obóz"},boss={"Boss","Boss"}}
-local colors={battle="blue",multi="red",shop="gold",elite="red",event="blue",rest="green",boss="gold"}
+local labels={battle={"Battle","Walka"},multi={"Ambush","Zasadzka"},shop={"Shop","Sklep"},elite={"Mini-boss","Miniboss"},event={"Event","Wydarzenie"},rest={"Camp","Obóz"},boss={"Boss","Boss"},unknown={"?","?"},treasure={"Treasure","Skarb"}}
+local colors={battle="blue",multi="red",shop="gold",elite="red",event="blue",rest="green",boss="gold",unknown="muted",treasure="gold"}
 local function nodeLabel(kind) return T(labels[kind][1],labels[kind][2]) end
-local function xy(row,lane) return 60+(row-1)*246,205+(lane-1)*140 end
+local function xy(row,lane) return 51+(row-1)*174,205+(lane-1)*140 end
 function S.map(r)
   local chapter=C.chapters[(r.chapter-1)%#C.chapters+1]
   UI.background(chapter.id)
   runHeader(r,T("Chapter ","Rozdział ")..r.chapter,T(chapter.en,chapter.pl).."  /  "..(r.mode=="campaign" and T("Campaign","Kampania") or "Endless"))
   UI.text(T("Choose a connected location.","Wybierz połączoną lokację."),50,142,1180,"body","muted")
-  for row=1,4 do for lane=1,3 do
+  for row=1,#r.map.rows-1 do for lane=1,3 do
     if r.map.rows[row][lane] then
       local x,y=xy(row,lane)
       for l=1,3 do if math.abs(lane-l)<=1 and r.map.rows[row+1][l] then
         local x2,y2=xy(row+1,l)
         local done=r.map.path[row]==lane and r.map.path[row+1]==l
-        UI.line(x+82,y+43,x2+82,y2+43,done and "gold" or "border",done and 3 or 1)
+        UI.line(x+76,y+43,x2+76,y2+43,done and "gold" or "border",done and 3 or 1)
       end end
     end
   end end
-  for row=1,5 do
+  for row=1,#r.map.rows do
     for lane=1,3 do
       local n=r.map.rows[row][lane]
       if n then
         local x,y=xy(row,lane)
         local available=Map.available(r.map,row,lane)
         local visited=r.map.path[row]==lane
-        local hover=UI.hit(x,y,164,88,function() if R.chooseNode(r,row,lane,A.data.profile) then refresh() end end,available and tostring(lane) or nil,not available)
-        UI.panel(x,y,164,88,(available or visited) and "raised" or "panel")
-        if available or visited then UI.rect(x,y,164,88,hover and "white" or (visited and "gold" or colors[n.kind]),"line") end
-        UI.text(nodeLabel(n.kind),x+4,y+12,156,"medium",(available or visited) and "white" or "muted","center")
-        UI.text(visited and T("Visited","Odwiedzone") or (available and T("Enter  [","Wejdź  [")..lane.."]" or "—"),x+4,y+53,156,"small",visited and "gold" or "muted","center")
+        local kind=Map.visible(r.map,row,lane)
+        local hover=UI.hit(x,y,152,88,function() if R.chooseNode(r,row,lane,A.data.profile) then refresh() end end,available and tostring(lane) or nil,not available)
+        UI.panel(x,y,152,88,(available or visited) and "raised" or "panel")
+        if available or visited then UI.rect(x,y,152,88,hover and "white" or (visited and "gold" or colors[kind]),"line") end
+        UI.text(nodeLabel(kind),x+4,y+12,144,"medium",(available or visited) and "white" or "muted","center")
+        UI.text(visited and T("Visited","Odwiedzone") or (available and T("Enter  [","Wejdź  [")..lane.."]" or "—"),x+4,y+53,144,"small",visited and "gold" or "muted","center")
       end
     end
   end
-  UI.text(T("Only highlighted nodes are reachable.","Dostępne są wyłącznie podświetlone lokacje."),48,656,870,"small","muted")
+  UI.text(T("? = hidden encounter   |   One mini-boss per chapter","? = nieznane pole   |   Jeden miniboss na rozdział."),48,656,870,"small","muted")
   runBack()
 end
 local function enemyName(eid)
@@ -186,7 +187,14 @@ local function rarity(card)
   return ({common=T("Common","Zwykła"),uncommon=T("Uncommon","Niezwykła"),rare=T("Rare","Rzadka"),epic=T("Epic","Epicka"),legendary=T("Legendary","Legendarna"),mythic=T("Mythic","Mityczna")})[card.tier]
 end
 local function tierColor(card) return ({common="muted",uncommon="green",rare="blue",epic={.76,.49,.95},legendary="gold",mythic={.97,.30,.48}})[card.tier] end
+local function statusName(id)
+  return ({poison=T("Poison","Trucizna"),burn=T("Burn","Podpalenie"),bleed=T("Bleed","Krwawienie"),lifesteal=T("Lifesteal","Kradzież życia")})[id] or id
+end
 local function effectText(effect,amount)
+  if effect=="poison" then return statusName(effect).." "..amount.." × 3" end
+  if effect=="burn" then return statusName(effect).." "..amount.." × 2" end
+  if effect=="bleed" then return statusName(effect).." "..amount..T(" × 2 attacks"," × 2 ataki") end
+  if effect=="lifesteal" then return statusName(effect)..T(" up to "," do ")..amount.." HP" end
   local labels={damage=T("damage","obrażeń"),pierce=T("piercing damage","obrażeń przebijających"),guard=T("guard","osłony"),heal=T("healing","leczenia")}
   return "+"..amount.." "..labels[effect]
 end
@@ -197,7 +205,7 @@ end
 
 local function trinketRule(t)
   local labels={atk=T("attack","ataku"),def=T("guard","osłony"),power=T("special power","mocy specjalnej"),maxhp=T("max HP","maks. PŻ"),gold=T("gold per victory","złota po zwycięstwie"),xp=T("XP per victory","XP po zwycięstwie")}
-  return "+"..t.amount.." "..labels[t.stat]
+  return "+"..t.amount.." "..labels[t.stat]..(t.cursed and ("  /  "..t.curseAmount.." "..labels[t.curseStat]) or "")
 end
 function S.cardcatalog()
   heading(T("Card catalog","Katalog kart"),T("Trigger ranges and actual potency depend on the class die.","Zakres oczek i faktyczna moc zależą od kości klasy."))
@@ -214,15 +222,19 @@ function S.cardcatalog()
     UI.text(c.cost.." G",x+102,y+97,270,"small","gold")
     UI.text(rarity(c),x+12,y+139,350,"tiny","muted")
   end end
+  UI.text(T("Poison: 3 turns • Burn: 2 turns, both before counter • Bleed: after 2 enemy attacks","Trucizna: 3 tury • Podpalenie: 2 tury, oba przed kontrą • Krwawienie: po atakach wroga (2 razy)"),48,590,1184,"tiny","muted")
+  UI.text(T("Lifesteal: heal up to the displayed amount, limited by actual direct damage.","Kradzież życia: leczenie do podanej wartości, ograniczone faktycznymi obrażeniami bezpośrednimi."),48,612,1184,"tiny","muted")
   back(nil,function() A:go("collection") end)
 end
 function S.trinketcatalog()
   heading(T("Trinkets","Trinkiety"),T("Bound for the run; only a purification event may remove one.","Wiązane na cały run; usunięcie tylko w wydarzeniu oczyszczenia."))
   for i,t in ipairs(C.trinkets) do
-    local x=48+((i-1)%2)*600;local y=140+math.floor((i-1)/2)*95
-    UI.panel(x,y,584,86);UI.art("assets/trinkets/"..t.id..".png",x+10,y+8,58,68,"gold")
-    UI.text(name(t),x+84,y+10,475,"medium","gold")
-    UI.text(trinketRule(t).."  |  "..t.cost.." G",x+84,y+43,475,"small")
+    local x=48+((i-1)%3)*400;local y=140+math.floor((i-1)/3)*95
+    local tone=t.cursed and "red" or "gold"
+    UI.panel(x,y,384,86,"trinket");UI.rect(x,y,384,86,tone,"line");UI.art("assets/trinkets/"..t.id..".png",x+8,y+12,55,60,tone)
+    UI.text(name(t)..(t.cursed and T(" • Cursed"," • Klątwa") or ""),x+66,y+6,310,"small",tone)
+    UI.text(trinketRule(t),x+66,y+29,310,"tiny","white")
+    UI.text(t.cost.." G",x+66,y+66,310,"tiny","muted")
   end
   back(nil,function() A:go("collection") end)
 end
@@ -248,6 +260,8 @@ local function logText(log)
   elseif log.key=="enemyHit" then return enemyName(a[1])..T(" attacks: "," atakuje: ")..a[2]..T(" damage, "," obrażeń, ")..a[3]..T(" blocked"," zablokowano")
   elseif log.key=="special" then return T("SPECIAL: ","SPECJALNY: ")..T(C.find(C.classes,a[1]).skill,C.find(C.classes,a[1]).skillPL)
   elseif log.key=="card" then return name(C.find(C.cards,a[1])).." → "..effectText(a[3],a[2])
+  elseif log.key=="statusApply" then return enemyName(a[1]).." • "..statusName(a[2]).." "..a[3]
+  elseif log.key=="statusHit" then return enemyName(a[1]).." • "..statusName(a[2])..": "..a[3]..T(" damage"," obrażeń")
   end
   return log.key
 end
@@ -268,7 +282,7 @@ function S.battle(r)
   UI.art("assets/characters/"..p.class..".png",65+lunge+recoil,151,134,168,"gold")
   if countering and counterProgress>.28 and counterProgress<.65 then UI.color("red",.18);love.graphics.rectangle("fill",48,142,356,200,4,4) end
   UI.text(name(class(p)),205,164,190,"medium")
-  UI.text(T("Attack +","Atak +")..(p.atk+Trinkets.bonus(p,"atk")).."\n"..T("Guard +","Osłona +")..(p.def+Trinkets.bonus(p,"def")).."\n"..T("Skill +","Moc +")..(p.power+Trinkets.bonus(p,"power")),205,202,190,"small","muted")
+  UI.text(T("Attack: ","Atak: ")..(p.atk+Trinkets.bonus(p,"atk")).."\n"..T("Guard: ","Osłona: ")..math.max(0,p.def+Trinkets.bonus(p,"def")).."\n"..T("Skill: ","Moc: ")..math.max(0,p.power+Trinkets.bonus(p,"power")),205,202,190,"small","muted")
   UI.bar(205,294,178,11,p.hp,p.maxhp,"green")
   for i,e in ipairs(b.enemies) do
     local ww=#b.enemies==1 and 804 or 394; local x=428+(i-1)*410
@@ -285,6 +299,12 @@ function S.battle(r)
     UI.text(e.hp.."/"..e.maxhp.." HP",x+146,254,ww-158,"tiny","muted")
     local traits={drain=T("Heals 2 on damage","Leczy 2 przy trafieniu"),burn=T("Extra damage every 3 turns","Dodatkowe obrażenia co 3 tury"),fortify=T("Extra armor every 2 turns","Dodatkowy pancerz co 2 tury"),fate=T("Extra damage every 2 turns","Dodatkowe obrażenia co 2 tury")}
     UI.text(e.hp<=0 and T("Defeated","Pokonany") or (traits[e.trait] or T("Select target [F","Wybierz cel [F")..i.."]"),x+146,280,ww-158,"tiny","muted")
+    local active={}
+    for _,id in ipairs({"poison","burn","bleed"}) do
+      local st=e.status and e.status[id]
+      if st and e.hp>0 then active[#active+1]=statusName(id).." "..st.amount.."×"..st.turns end
+    end
+    if #active>0 then UI.text(table.concat(active,"  |  "),x+146,306,ww-158,"tiny",{.79,.65,.95}) end
   end
   local prev=b.phase=="rolled" and b.roll or b.last
   local info=b.phase=="rolled" and B.plan(p,b.roll) or b.last
@@ -303,30 +323,45 @@ function S.battle(r)
   local fired={}
   for _,c in ipairs(info and info.triggered or {}) do fired[c.id]=true end
   for i=1,Cards.slots do
-    local x=428+((i-1)%3)*270;local y=375+math.floor((i-1)/3)*68
+    local x=428+((i-1)%3)*270;local y=373+math.floor((i-1)/3)*54
     local card=C.find(C.cards,p.cards[i])
-    UI.panel(x,y,264,64,card and "raised" or "panel")
+    UI.panel(x,y,264,50,card and "raised" or "panel")
     if card then
       UI.text(name(card),x+8,y+5,248,"small",tierColor(card))
-      UI.text(cardRule(card,p),x+8,y+28,248,"tiny","white")
-      if fired[card.id] then UI.rect(x,y,264,64,"green","line") end
-    else UI.text(T("Empty slot","Puste miejsce"),x+8,y+22,248,"small","muted","center") end
+      UI.text(cardRule(card,p),x+8,y+26,248,"tiny","white")
+      if fired[card.id] then UI.rect(x,y,264,50,"green","line") end
+    else UI.text(T("Empty slot","Puste miejsce"),x+8,y+15,248,"small","muted","center") end
   end
-  UI.panel(48,515,922,109)
+  UI.panel(428,484,804,56,"trinket")
+  UI.text(T("TRINKETS","TRINKIETY").." "..#p.trinkets.."/5",437,487,145,"tiny","gold")
+  UI.text(T("Passive","Pasywne"),437,509,145,"tiny","muted")
+  for i=1,Trinkets.slots do
+    local x=578+(i-1)*129;local t=C.find(C.trinkets,p.trinkets[i])
+    UI.panel(x,489,124,46,"trinket")
+    if t then
+      local tone=t.cursed and "red" or "gold"
+      UI.art("assets/trinkets/"..t.id..".png",x+4,495,28,30,tone)
+      UI.text(name(t),x+34,493,86,"tiny",tone)
+    else UI.text("—",x,503,124,"tiny","muted","center") end
+  end
+  UI.panel(48,548,922,76)
   if rolling then
-    UI.text(T("Rolling the dice...","Rzucanie kością..."),62,525,895,"medium","gold")
-  elseif b.phase=="rolled" then
-    UI.text(T("Preview: ","Podgląd: ")..(info.damage+info.pierce)..T(" raw damage | "," obr. przed pancerzem | ")..info.guard..T(" guard | "," osłony | ")..info.heal..T(" healing"," leczenia"),62,525,895,"small","gold")
-    UI.text(b.rerolls>0 and T("Keep the result or use your Fate Relic to reroll attack.","Zachowaj wynik albo użyj reliktu do przerzutu ataku.") or T("The committed roll is saved. Continue the attack.","Wynik został zapisany. Kontynuuj atak."),62,550,895,"small","muted")
+    UI.text(T("Rolling the dice...","Rzucanie kością..."),62,557,895,"medium","gold")
+  elseif b.phase=="rolled" and info then
+    UI.text(T("Preview: ","Podgląd: ")..(info.damage+info.pierce)..T(" raw damage | "," obr. przed pancerzem | ")..info.guard..T(" guard | "," osłony | ")..info.heal..T(" healing"," leczenia"),62,554,895,"small","gold")
+    local effects={}
+    for _,id in ipairs({"poison","burn","bleed"}) do if info.status[id]>0 then effects[#effects+1]=effectText(id,info.status[id]) end end
+    if info.lifesteal>0 then effects[#effects+1]=effectText("lifesteal",info.lifesteal) end
+    if #effects>0 then UI.text(table.concat(effects,"  |  "),62,577,895,"tiny","white") end
+    UI.text(T("Keep the result or use a reroll if available.","Zachowaj wynik lub użyj przerzutu, jeśli dostępny."),62,599,895,"tiny","muted")
   else
-    if b.last then UI.text(T("Last turn: ","Ostatnia tura: ")..b.last.damage..T(" damage | "," obrażeń | ")..b.last.guard..T(" guard | "," osłony | ")..b.last.heal..T(" healed"," leczenia"),62,525,895,"small","white") end
-    if #b.log>=2 then UI.text(logText(b.log[#b.log-1]),62,550,895,"small","muted") end
-    UI.text(T("Special (max): ","Specjalny (maks.): ")..T(class(p).skill,class(p).skillPL),62,574,895,"small","gold")
+    if b.last then UI.text(T("Last turn: ","Ostatnia tura: ")..b.last.damage..T(" damage | "," obrażeń | ")..b.last.guard..T(" guard | "," osłony | ")..b.last.heal..T(" healed"," leczenia"),62,554,895,"small","white") end
+    if #b.log>=2 then UI.text(logText(b.log[#b.log-1]),62,577,895,"tiny","muted") end
+    UI.text(T(class(p).desc,class(p).descPL),62,599,895,"tiny","gold")
   end
-  UI.text(T(class(p).desc,class(p).descPL),62,599,895,"tiny","gold")
   local pending=b.phase=="rolled"
   local function commit() if R.commit(r,A.data.profile) then refresh() end end
-  button(pending and T("Keep & attack [Space]","Zachowaj i atakuj") or T("Roll & attack [Space]","Rzuć i atakuj"),990,515,242,109,function()
+  button(pending and T("Keep & attack [Space]","Zachowaj i atakuj") or T("Roll & attack [Space]","Rzuć i atakuj"),990,548,242,76,function()
     if pending then animate("attack",.65,commit)
     elseif B.roll(b,p) then
       save()
@@ -361,8 +396,9 @@ function S.shop(r)
   runHeader(r,T("The merchant","Kupiec"),T("Cards: ","Karty: ")..#p.cards.."/"..Cards.slots.."   |   "..T("Trinkets: ","Trinkiety: ")..#p.trinkets.."/"..Trinkets.slots.."   |   "..T("Guard die: ","Kość obrony: ")..(p.defDie>0 and "d"..p.defDie or T("none","brak")))
   for i,offer in ipairs(r.shop.offers) do
     local it=R.offerEntry(offer);local sold=r.shop.sold[i];local y=136+(i-1)*70
-    UI.panel(48,y,1184,64)
     local kind=offer.kind
+    UI.panel(48,y,1184,64,kind=="trinket" and "trinket" or kind=="card" and "cardpanel" or "panel")
+    if kind=="trinket" then UI.rect(48,y,4,64,it.cursed and "red" or "gold") elseif kind=="card" then UI.rect(48,y,4,64,tierColor(it)) end
     local path=kind=="card" and "assets/cards/"..it.id..".png" or kind=="defense" and "assets/dice/d"..it.sides..".png" or kind=="pack" and "assets/packs/"..it.id..".png" or kind=="trinket" and "assets/trinkets/"..it.id..".png" or "assets/items/"..it.id..".png"
     UI.art(path,59,y+4,54,56,kind=="card" and tierColor(it) or "gold")
     UI.text(name(it),128,y+5,790,"body",kind=="card" and tierColor(it) or "white")
@@ -370,7 +406,7 @@ function S.shop(r)
     if kind=="card" then desc=rarity(it).."  |  "..cardRule(it,p)
     elseif kind=="defense" then desc=T("Automatic defense roll; replaces weaker die.","Automatyczny rzut obrony; zastępuje słabszą kość.")
     elseif kind=="pack" then desc=T("Open 3 different cards, choose exactly one.","Otwórz 3 różne karty i wybierz dokładnie jedną.")
-    elseif kind=="trinket" then desc=T("Bound trinket  |  ","Związany trinkiet  |  ")..trinketRule(it)
+    elseif kind=="trinket" then desc=(it.cursed and T("CURSED  |  ","KLĄTWA  |  ") or T("Bound trinket  |  ","Związany trinkiet  |  "))..trinketRule(it)
     else desc=T(it.desc,it.descPL) end
     UI.text(desc,128,y+33,816,"tiny","muted")
     button(sold and T("Sold","Sprzedane") or T("Buy ","Kup ")..it.cost.." G",970,y+10,240,44,function()
@@ -498,12 +534,61 @@ function S.event(r)
   runBack()
 end
 function S.reward(r)
-  local o={}
-  local n={{T("Recover","Leczenie"),T("Heal 20% of max HP.","Odnów 20% maks. PŻ.")},{T("Strength","Siła"),T("+1 attack.","+1 ataku.")},{T("Aegis","Egida"),T("+1 guard.","+1 osłony.")},{T("Focus","Skupienie"),T("+1 skill power.","+1 mocy umiejętności.")}}
-  for i,v in ipairs(n) do local choice=i; o[i]={title=v[1],desc=v[2],disabled=(choice==3 and r.player.def>=R.maxGuard) or (choice==4 and r.player.power>=R.maxPower),fn=function() if R.reward(r,choice) then refresh() end end} end
-  local last=r.battle and r.battle.last
-  local ending=last and ("  |  "..T("Final roll ","Ostatni rzut ")..last.attack..(last.special and T(" SPECIAL"," SPECJALNY") or "")) or ""
-  optionCards(T("Victory","Zwycięstwo"),"+"..r.reward.gold.." G  /  +"..r.reward.xp.." XP"..ending,r,o)
+  local q,p=r.reward,r.player
+  local sub="+"..q.gold.." G  /  +"..q.xp.." XP"
+  if q.bonusGold then sub=sub.."  /  +"..q.bonusGold..T(" G (full trinket slots)"," G (pełne sloty trinkietów)") end
+  if q.kind=="boss" then sub=sub.."  /  "..T("Full heal","Pełne leczenie") end
+  if q.stage=="level" then
+    local o={}
+    for i,id in ipairs(q.levelOptions) do
+      local v=C.find(R.levelUpgrades,id)
+      o[i]={title=name(v),desc=T(v.desc,v.descPL),fn=function() if R.pickLevel(r,i) then refresh() end end}
+    end
+    optionCards(T("Level up","Awans poziomu"),sub.."  |  "..T("Choose a stat upgrade","Wybierz ulepszenie statystyk").." ("..q.levels..")",r,o)
+  elseif q.stage=="drop" then
+    local trinket=q.drop=="trinket"
+    local title=trinket and T("Mini-boss defeated","Miniboss pokonany") or q.kind=="boss" and T("Chapter cleared","Rozdział ukończony") or T("Card found","Znaleziona karta")
+    runHeader(r,title,sub)
+    UI.text(trinket and T("Choose one bound trinket. It cannot be replaced.","Wybierz jeden związany trinkiet. Nie można go wymienić.") or T("Choose a card or skip the reward.","Wybierz kartę lub pomiń nagrodę."),48,149,1184,"body","muted","center")
+    for i,id in ipairs(q.choices) do
+      local v=C.find(trinket and C.trinkets or C.cards,id)
+      local x=640-#q.choices*200+8+(i-1)*400;local y=194
+      local tone=trinket and (v.cursed and "red" or "gold") or tierColor(v)
+      local hover=UI.hit(x,y,384,345,function()
+        if not trinket and #p.cards>=Cards.slots then A.replaceReward=i;UI.focus=0;UI.buttons={}
+        elseif R.pickReward(r,i) then refresh() end
+      end,tostring(i),false)
+      UI.panel(x,y,384,345,hover and "raised" or trinket and "trinket" or "cardpanel")
+      UI.rect(x,y,384,345,tone,"line")
+      UI.text(trinket and (v.cursed and T("CURSED TRINKET","PRZEKLĘTY TRINKIET") or T("TRINKET","TRINKIET")) or rarity(v),x+12,y+15,360,"small",tone,"center")
+      UI.art("assets/"..(trinket and "trinkets" or "cards").."/"..id..".png",x+100,y+50,184,139,tone)
+      UI.text(name(v),x+14,y+197,356,"heading",tone,"center")
+      UI.text(trinket and trinketRule(v) or cardRule(v,p),x+16,y+245,352,"body","white","center")
+      UI.text(T("Choose","Wybierz").." ["..i.."]",x+16,y+307,352,"small","gold","center")
+    end
+    button(T("Skip reward","Pomiń nagrodę"),420,563,440,48,function() if R.pickReward(r,0) then refresh() end end,"space")
+    runBack()
+    if A.replaceReward then
+      local i=A.replaceReward
+      replaceModal(r,q.choices[i],function(j)
+        if R.pickReward(r,i,j) then A.replaceReward=nil;refresh() end
+      end,function() A.replaceReward=nil;UI.focus=0;UI.buttons={} end)
+    end
+  else
+    local title=q.kind=="boss" and T("Chapter cleared","Rozdział ukończony") or q.kind=="final" and T("Final boss defeated","Finałowy boss pokonany") or T("Victory","Zwycięstwo")
+    runHeader(r,title,sub)
+    UI.text(q.selected and q.selected~="skipped" and T("Reward collected.","Nagroda odebrana.") or T("Battle rewards collected.","Nagrody za walkę odebrane."),100,255,1080,"heading","gold","center")
+    if q.kind=="boss" then UI.text(T("Your health is fully restored.","Twoje zdrowie zostało w pełni odnowione."),100,315,1080,"body","green","center") end
+    button(T("Continue","Kontynuuj"),420,445,440,60,function() if R.reward(r) then refresh() end end,"space",{primary=true})
+    runBack()
+  end
+end
+function S.treasure(r)
+  runHeader(r,T("Hidden treasure","Ukryty skarb"),T("You discovered an abandoned chest.","Odnaleziono porzuconą skrzynię."))
+  UI.art("assets/ui/treasure.png",520,175,240,200,"gold")
+  UI.text("+"..r.treasure.gold.." G",100,405,1080,"title","gold","center")
+  button(T("Continue","Kontynuuj"),420,513,440,60,function() if R.finishTreasure(r) then refresh() end end,"space",{primary=true})
+  runBack()
 end
 function S.final_gate(r)
   UI.background("final")
@@ -524,17 +609,30 @@ local function inventory(r)
   UI.buttons={};UI.color("dark",.9);love.graphics.rectangle("fill",0,0,UI.W,UI.H)
   UI.panel(88,86,1104,552,"raised")
   UI.text(T("Equipment","Ekwipunek"),112,106,1056,"heading","gold")
-  UI.text(T("Cards ","Karty ")..#r.player.cards.."/"..Cards.slots,112,159,505,"medium")
-  UI.text(T("Bound trinkets ","Związane trinkiety ")..#r.player.trinkets.."/"..Trinkets.slots,660,159,500,"medium")
+  UI.panel(108,150,520,378,"cardpanel")
+  UI.panel(648,150,524,378,"trinket")
+  UI.text(T("CARDS ","KARTY ")..#r.player.cards.."/"..Cards.slots,122,163,490,"medium","blue")
+  UI.text(T("BOUND TRINKETS ","ZWIĄZANE TRINKIETY ")..#r.player.trinkets.."/"..Trinkets.slots,662,163,496,"medium","gold")
   for i=1,Cards.slots do
-    local c=C.find(C.cards,r.player.cards[i]);local y=199+(i-1)*54
-    UI.panel(112,y,510,48)
-    if c then UI.text(name(c),124,y+4,486,"small",tierColor(c));UI.text(cardRule(c,r.player),124,y+26,486,"tiny") else UI.text(T("Empty","Puste"),124,y+14,486,"small","muted") end
+    local c=C.find(C.cards,r.player.cards[i]);local x=120+((i-1)%2)*250;local y=200+math.floor((i-1)/2)*105
+    UI.panel(x,y,244,99,"cardpanel")
+    if c then
+      UI.rect(x,y,244,99,tierColor(c),"line")
+      UI.art("assets/cards/"..c.id..".png",x+5,y+7,49,66,tierColor(c))
+      UI.text(name(c),x+58,y+7,180,"small",tierColor(c))
+      UI.text(cardRule(c,r.player),x+58,y+43,180,"tiny","white")
+    else UI.text(T("Empty card slot","Pusty slot karty"),x+8,y+39,228,"small","muted","center") end
   end
   for i=1,Trinkets.slots do
-    local t=C.find(C.trinkets,r.player.trinkets[i]);local y=199+(i-1)*64
-    UI.panel(660,y,508,58)
-    if t then UI.text(name(t),674,y+5,480,"small","gold");UI.text(trinketRule(t),674,y+30,480,"tiny") else UI.text(T("Empty","Puste"),674,y+18,480,"small","muted") end
+    local t=C.find(C.trinkets,r.player.trinkets[i]);local y=200+(i-1)*64
+    UI.panel(660,y,500,58,"trinket")
+    if t then
+      local tone=t.cursed and "red" or "gold"
+      UI.rect(660,y,500,58,tone,"line")
+      UI.art("assets/trinkets/"..t.id..".png",667,y+6,44,46,tone)
+      UI.text(name(t)..(t.cursed and T(" • Cursed"," • Klątwa") or ""),720,y+3,430,"small",tone)
+      UI.text(trinketRule(t),720,y+28,430,"tiny","white")
+    else UI.text(T("Empty trinket slot","Pusty slot trinkietu"),674,y+18,480,"small","muted") end
   end
   UI.text(T("Trinkets cannot be replaced. Only purification can remove them.","Trinkietów nie można wymieniać. Usunięcie tylko przez oczyszczenie."),112,535,1056,"tiny","muted")
   button(T("Close","Zamknij"),480,565,320,48,function() A.inventory=nil;UI.focus=0;UI.buttons={} end,"escape")

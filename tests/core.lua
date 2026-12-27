@@ -3,6 +3,7 @@ local C=require("game.data.content")
 local B=require("game.core.battle")
 local R=require("game.core.run")
 local Map=require("game.core.map")
+local Status=require("game.core.status")
 local Codec=require("game.core.codec")
 local Cards=require("game.core.cards")
 local Trinkets=require("game.core.trinkets")
@@ -44,12 +45,19 @@ check(B.plan(monk.player,{attack=100,defense=0}).damage==35 and B.plan(monk.play
 for k=1,100 do
   local m=Map.generate()
   check(not Map.choose(m,2,1),"non-adjacent")
-  for row=1,5 do
+  local minis=0
+  for row=1,#m.rows do
     local lanes={}
     for lane=1,3 do if Map.available(m,row,lane) then lanes[#lanes+1]=lane end end
-    check(#lanes>0);check(Map.choose(m,row,lanes[math.random(#lanes)])~=nil)
+    check(#lanes>0)
+    local lane=lanes[math.random(#lanes)]
+    local n=m.rows[row][lane]
+    check(Map.visible(m,row,lane)==((n.kind=="shop" or n.kind=="boss" or n.kind=="elite") and n.kind or "unknown"))
+    check(Map.choose(m,row,lane)~=nil)
+    if n.kind=="elite" then minis=minis+1 end
+    check(Map.visible(m,row,lane)==n.kind)
   end
-  check(m.rows[m.row][m.lane].kind=="boss")
+  check(m.rows[m.row][m.lane].kind=="boss" and minis==1)
 end
 check(R.chooseNode(r,1,2,profile))
 local b=r.battle;check(b.phase=="ready" and b.roll==nil)
@@ -107,6 +115,15 @@ for _,e in ipairs(C.events) do
   check(shop.event.roll>=1 and shop.event.roll<=p.die and shop.event.outcome~=nil and p.hp>=1)
   check(R.finishEvent(shop,shop.event.outcome.kind=="remove" and 0 or nil))
 end
+local function finishReward(run)
+  while run.screen=="reward" do
+    local q=run.reward
+    if q.stage=="drop" then
+      check(R.pickReward(run,1,#run.player.cards>=Cards.slots and 1 or nil))
+    elseif q.stage=="level" then check(R.pickLevel(run,1))
+    else check(R.reward(run)) end
+  end
+end
 local function finishBattle(run,prof)
   run.player.atk=999;run.player.def=999
   local turns=0
@@ -119,33 +136,86 @@ end
 local camp=R.new("warrior","campaign",profile)
 for chapter=1,3 do
   check(camp.chapter==chapter)
-  for row=1,5 do
+  for row=1,#camp.map.rows do
     local lane
     for i=1,3 do if Map.available(camp.map,row,i) then if not lane or camp.map.rows[row][i].kind=="elite" then lane=i end end end
     check(R.chooseNode(camp,row,lane,profile))
-    if camp.screen=="battle" then finishBattle(camp,profile);check(R.reward(camp,2))
+    if camp.screen=="battle" then finishBattle(camp,profile);finishReward(camp)
     elseif camp.screen=="shop" then camp.gold=1000;camp.player.hp=1;check(R.buy(camp,1));check(R.leaveShop(camp))
+    elseif camp.screen=="treasure" then check(R.finishTreasure(camp))
     elseif camp.screen=="rest" then check(R.rest(camp,1))
     elseif camp.screen=="event" then check(R.rollEvent(camp,profile));check(R.finishEvent(camp,camp.event.outcome.kind=="remove" and 0 or nil)) end
   end
 end
 check(camp.screen=="final_gate" and profile.flags.chapter)
-check(R.enterFinal(camp));finishBattle(camp,profile);check(camp.outcome=="won" and profile.flags.campaign and profile.wins==1)
-local data={version=3,profile=profile,settings={lang="en",fullscreen=false,skin="default"},run=monk}
+check(R.enterFinal(camp));finishBattle(camp,profile);finishReward(camp);check(camp.outcome=="won" and profile.flags.campaign and profile.wins==1)
+local data={version=4,profile=profile,settings={lang="en",fullscreen=false,skin="default"},run=monk}
 check(Achievements.equip(data,"ivory") and Achievements.skin(data).id=="ivory")
 check(Achievements.equip(data,"obsidian"))
 check(not Achievements.equip(data,"aurora"))
 profile.packs=5;check(Achievements.equip(data,"violet"))
-local endless=R.new("necromancer","endless",profile);endless.chapter=3;R.startBattle(endless,"boss");finishBattle(endless,profile);check(R.reward(endless,2));check(endless.chapter==4 and profile.bestEndless==3)
+local endless=R.new("necromancer","endless",profile);endless.chapter=3;R.startBattle(endless,"boss");finishBattle(endless,profile);finishReward(endless);check(endless.chapter==4 and profile.bestEndless==3)
 local mem={}
 love={filesystem={read=function(path)return mem[path] end,write=function(path,bytes)mem[path]=bytes;return true end}}
 local Save=require("game.core.save")
 mem["progress_v02.df2"]=Codec.encode({version=2,profile=profile,settings={lang="pl",fullscreen=true},run={version=2}})
-local migrated=Save.load();check(migrated.version==3 and not migrated.run and migrated.settings.lang=="pl")
+local migrated=Save.load();check(migrated.version==4 and not migrated.run and migrated.settings.lang=="pl")
 -- Open pack save roundtrip and rollback.
 shop.screen="shop";shop.shop={offers={{kind="pack",id="sealed_pack"}},sold={}};check(R.buy(shop,1,nil,profile))
 data.run=shop;check(Save.write(data));local loaded=Save.load()
 check(loaded.run.screen=="pack" and loaded.run.pack.choices[1]==shop.pack.choices[1] and loaded.settings.skin=="violet")
 local oldGold=shop.gold;shop.gold=555;check(Save.write(data));check(Save.load().run.gold==555)
-mem["progress_v03.df2"]="bad";check(Save.load().run.gold==oldGold and mem["progress_v02.df2"]~=nil)
+mem["progress_v04.df2"]="bad";check(Save.load().run.gold==oldGold and mem["progress_v02.df2"]~=nil)
+-- Verify effects, curses, full-slot rewards, fixed choices and exact-once state.
+local e={hp=30,status={}}
+Status.apply(e,"poison",3);check(Status.tick(e,"poison")==3 and e.hp==27)
+Status.apply(e,"poison",2);check(e.status.poison.amount==3 and e.status.poison.turns==3)
+for i=1,3 do check(Status.tick(e,"poison")==3) end
+check(not e.status.poison and Status.tick(e,"poison")==0)
+Status.apply(e,"burn",4);check(Status.tick(e,"burn")==4);check(Status.tick(e,"burn")==4 and not e.status.burn)
+local test=R.new("warrior","campaign",profile);local tp=test.player
+check(Trinkets.add(tp,"cursed_blade") and Trinkets.bonus(tp,"atk")==4 and Trinkets.bonus(tp,"def")==-1)
+check(Trinkets.remove(tp,1)=="cursed_blade" and Trinkets.bonus(tp,"def")==0)
+tp.cards={"ember","moon","scorch","blood"}
+local statusBattle=B.new(test,"battle");local enemy=statusBattle.enemies[1];enemy.hp=50;enemy.maxhp=50;enemy.armor=0;enemy.armorBonus=0;enemy.intent=0
+tp.hp=10;statusBattle.phase="rolled";statusBattle.roll={attack=1,defense=0,target=1}
+check(B.commit(statusBattle,tp)=="next");check(enemy.status.poison and enemy.status.bleed and enemy.status.poison.turns==2 and enemy.status.bleed.turns==1)
+statusBattle.phase="rolled";statusBattle.roll={attack=12,defense=0,target=1}
+check(B.commit(statusBattle,tp)~=nil and tp.hp>10)
+-- Poison/burn ticks can eliminate a foe before its counter.
+local tickFight=B.new(test,"battle");local ef=tickFight.enemies[1];ef.hp=1;ef.intent=999
+tp.atk=-100;tp.cards={};Status.apply(ef,"burn",1)
+tickFight.phase="rolled";tickFight.roll={attack=1,defense=0,target=1}
+check(not next(B.counterTargets(tickFight,tp)));check(B.commit(tickFight,tp)=="won")
+tp.atk=4;tp.hp=1
+R.prepareReward(test,"boss",50,40,2);check(test.reward.stage=="drop" and #test.reward.choices==3 and tp.hp==tp.maxhp)
+local chosen=test.reward.choices[1]
+for _,id in ipairs(test.reward.choices) do local t=C.find(C.cards,id).tier;check(t~="common" and t~="uncommon") end
+data.run=test;check(Save.write(data));local rr=Save.load().run
+check(rr.reward.choices[1]==chosen and rr.reward.levels==2)
+check(not R.reward(rr));check(R.pickReward(rr,1));check(not R.pickReward(rr,1));check(rr.reward.stage=="level")
+check(#rr.reward.levelOptions==3 and Save.write({version=4,profile=profile,settings=data.settings,run=rr}))
+local levelCopy=Save.load().run;check(levelCopy.reward.levelOptions[1]==rr.reward.levelOptions[1])
+check(R.pickLevel(rr,1) and rr.reward.levels==1);check(R.pickLevel(rr,1) and rr.reward.stage=="done")
+check(not R.pickLevel(rr,1));check(R.reward(rr) and rr.chapter==2 and rr.player.hp==rr.player.maxhp)
+R.prepareReward(test,"elite",35,26,0);check(test.reward.drop=="trinket" and #test.reward.choices==3)
+check(R.pickReward(test,1) and #tp.trinkets==1 and not R.pickReward(test,2));check(R.reward(test))
+for _,t in ipairs(C.trinkets) do if #tp.trinkets<5 and not Trinkets.owns(tp,t.id) then check(Trinkets.add(tp,t.id)) end end
+local balance=test.gold;R.prepareReward(test,"elite",35,26,0);check(test.reward.stage=="done" and test.gold==balance+20)
+local dropCount=0
+for i=1,2000 do R.prepareReward(test,"battle",18,12,0);if test.reward.drop then dropCount=dropCount+1 end end
+check(dropCount>440 and dropCount<560,"25% drop")
+-- v0.3 migration preserves counters and selected skin, not the old active run.
+local old03={version=3,profile=R.profile(),settings={lang="pl",fullscreen=true,skin="ember"},run={version=3}}
+old03.profile.specials=11;old03.profile.packs=7;mem["progress_v03.df2"]=Codec.encode(old03)
+mem["progress_v04.df2"]=nil;mem["progress_v04.backup.df2"]=nil
+local m03=Save.load();check(m03.version==4 and not m03.run and m03.profile.specials==11 and m03.profile.packs==7 and m03.settings.skin=="ember")
+local oldBytes=mem["progress_v03.df2"]
+local statusRun=R.new("warrior","campaign",profile);R.startBattle(statusRun,"battle")
+Status.apply(statusRun.battle.enemies[1],"poison",4)
+check(B.roll(statusRun.battle,statusRun.player))
+data.run=statusRun;check(Save.write(data));local hydrated=Save.load().run
+check(hydrated.battle.enemies[1].status.poison.amount==4 and hydrated.battle.enemies[1].status.poison.turns==3 and hydrated.battle.roll.attack==statusRun.battle.roll.attack)
+check(mem["progress_v03.df2"]==oldBytes)
+print("Normal card drops: "..dropCount.."/2000")
 print("Core checks passed: "..tests.."; defense offers "..defenseCount.."/"..n)

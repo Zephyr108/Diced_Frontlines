@@ -1,0 +1,8 @@
+warrior      ch1  97%  ch2  94%  ch3  82%  win  72%  def die  90%
+mage         ch1  96%  ch2  93%  ch3  81%  win  74%  def die  87%
+rogue        ch1  96%  ch2  92%  ch3  80%  win  70%  def die  88%
+barb         ch1  95%  ch2  93%  ch3  86%  win  75%  def die  88%
+monk         ch1  95%  ch2  90%  ch3  76%  win  66%  def die  84%
+paladin      ch1  98%  ch2  96%  ch3  85%  win  76%  def die  88%
+ranger       ch1  95%  ch2  90%  ch3  77%  win  67%  def die  86%
+necromancer  ch1  94%  ch2  88%  ch3  69%  win  54%  def die  81%

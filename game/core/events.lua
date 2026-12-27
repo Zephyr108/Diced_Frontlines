@@ -23,7 +23,7 @@ function E.roll(r,profile,maxPower)
   elseif kind=="atk" then p.atk=p.atk+amount
   elseif kind=="power" then amount=math.min(amount,maxPower-p.power);p.power=p.power+amount
   elseif kind=="trinket" then
-    local options=Trinkets.available(p)
+    local options=Trinkets.available(p,true)
     if #p.trinkets<Trinkets.slots and #options>0 then
       local item=U.choice(options); Trinkets.add(p,item.id);e.trinket=item.id
     else kind="gold";amount=18;r.gold=r.gold+amount end

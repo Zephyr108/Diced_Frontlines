@@ -17,7 +17,7 @@ local R=require("game.core.run")
 local B=require("game.core.battle")
 local C=require("game.data.content")
 UI.init()
-local a={data={version=3,profile=R.profile(),settings={lang="en",fullscreen=false,skin="default"}},screen="menu",classID="warrior",mode="campaign",save=function() end,go=function(self,s) self.screen=s end,fullscreen=noop,
+local a={data={version=4,profile=R.profile(),settings={lang="en",fullscreen=false,skin="default"}},screen="menu",classID="warrior",mode="campaign",save=function() end,go=function(self,s) self.screen=s end,fullscreen=noop,
 animate=function(self,kind,duration,after) self.anim={kind=kind,t=0,duration=duration,after=after} end}
 local checks=0
 local function draw(screen)
@@ -59,7 +59,9 @@ for _,lang in ipairs({"en","pl"}) do
   r.screen="event";r.event={id="altar"};draw("run");UI.key("space");assert(a.anim.kind=="event");draw("run");finishAnimation();draw("run");UI.key("space");assert(r.screen=="map")
   r.screen="event";r.event={id="purifier",roll=12,band=3,outcome={kind="remove",amount=1}};draw("run");UI.key("1");assert(#r.player.trinkets==0 and r.screen=="map")
   r.screen="rest";draw("run")
-  r.screen="reward";r.reward={kind="boss",gold=44,xp=33};draw("run")
+  R.prepareReward(r,"boss",44,33,1);draw("run");UI.key("1");assert(a.replaceReward==1);draw("run");UI.key("2");assert(r.reward.stage=="level");draw("run");UI.key("1");assert(r.reward.stage=="done");draw("run");UI.key("space")
+  R.prepareReward(r,"elite",35,26,0);draw("run");UI.key("1");assert(r.reward.stage=="done");draw("run");UI.key("space")
+  r.screen="treasure";r.treasure={gold=20};draw("run");UI.key("space");assert(r.screen=="map")
   r.screen="final_gate";draw("run")
   r.screen="result";r.outcome="won";draw("run")
 end

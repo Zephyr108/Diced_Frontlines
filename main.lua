@@ -6,7 +6,7 @@ function Game:save()
   self.saveError=not Save.write(self.data)
 end
 function Game:go(screen)
-  self.screen=screen; self.replaceOffer=nil; self.replacePack=nil; self.inventory=nil; self.anim=nil; UI.focus=0; UI.buttons={}
+  self.screen=screen; self.replaceOffer=nil; self.replacePack=nil; self.replaceReward=nil; self.inventory=nil; self.anim=nil; UI.focus=0; UI.buttons={}
   if self.data then self:save() end
 end
 function Game:fullscreen()

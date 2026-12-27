@@ -27,9 +27,12 @@ function K.faces(rule)
   if rule.first==rule.last then return tostring(rule.first) end
   return tostring(rule.first).."–"..rule.last
 end
-function K.pool(p)
+function K.pool(p,minTier)
   local pool={}
-  for _,card in ipairs(C.cards) do if not K.owns(p,card.id) then pool[#pool+1]=card end end
+  for _,card in ipairs(C.cards) do if not K.owns(p,card.id) then
+    local rank=1;for i,tier in ipairs(K.order) do if card.tier==tier then rank=i;break end end
+    if rank>=(minTier or 1) then pool[#pool+1]=card end
+  end end
   return pool
 end
 function K.draw(pool,chapter)
@@ -56,7 +59,7 @@ function K.add(p,id,replaceIndex)
   return true
 end
 function K.effects(p,roll)
-  local out={damage=0,pierce=0,guard=0,heal=0,triggered={}}
+  local out={damage=0,pierce=0,guard=0,heal=0,poison=0,burn=0,bleed=0,lifesteal=0,triggered={}}
   for _,id in ipairs(p.cards) do
     local card=C.find(C.cards,id)
     if card then

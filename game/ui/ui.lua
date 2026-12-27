@@ -1,7 +1,7 @@
 local UI={W=1280,H=720,buttons={},focus=0,images={}}
 local g=love.graphics
 UI.colors={
-  bg={.035,.045,.065}, panel={.075,.09,.13}, raised={.115,.135,.18}, border={.23,.27,.33},
+  bg={.035,.045,.065}, trinket={.14,.095,.07}, cardpanel={.065,.105,.15}, panel={.075,.09,.13}, raised={.115,.135,.18}, border={.23,.27,.33},
   white={.93,.91,.85}, muted={.61,.64,.68}, gold={.89,.70,.40}, red={.83,.34,.34},
   green={.38,.71,.56}, blue={.39,.65,.82}, dark={.025,.03,.045}
 }

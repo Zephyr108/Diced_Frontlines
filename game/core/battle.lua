@@ -2,6 +2,7 @@ local C=require("game.data.content")
 local U=require("game.core.util")
 local Cards=require("game.core.cards")
 local Trinkets=require("game.core.trinkets")
+local Status=require("game.core.status")
 local B={}
 local function add(b,key,args)
   b.log[#b.log+1]={key=key,args=args or {}}
@@ -13,7 +14,7 @@ local function spawn(template,scale,small)
   e.hp=e.maxhp
   e.die=math.max(1,math.floor(e.die*(1+(scale-1)*.65)*(small and .68 or 1)))
   e.armor=e.armor+math.floor((scale-1)*2)
-  e.intent=0; e.armorBonus=0
+  e.intent=0; e.armorBonus=0;e.status={}
   return e
 end
 local function nextTurn(b)
@@ -21,7 +22,7 @@ local function nextTurn(b)
   b.roll=nil; b.guard=0; b.phase="ready"
   for _,e in ipairs(b.enemies) do
     if e.hp>0 then
-      e.intent=math.random(e.die)+1
+      e.intent=math.random(e.die)+1+(e.pressure or 0)
       if e.trait=="burn" and b.turn%3==0 then e.intent=e.intent+4 end
       if e.trait=="fate" and b.turn%2==0 then e.intent=e.intent+5 end
       e.armorBonus=(e.trait=="fortify" and b.turn%2==0) and 3 or 0
@@ -31,8 +32,8 @@ local function nextTurn(b)
 end
 function B.new(run,kind)
   local data=C.chapters[(run.chapter-1)%#C.chapters+1]
-  local scale=1+math.min(2,run.chapter-1)*.19+math.max(0,run.chapter-3)*.23
-  if kind=="final" then scale=1.28+math.max(0,run.chapter-3)*.23 end
+  local scale=1+math.min(2,run.chapter-1)*.36+math.max(0,run.chapter-3)*.25
+  if kind=="final" then scale=1.78+math.max(0,run.chapter-3)*.25 end
   local b={kind=kind,turn=0,enemies={},log={},rerolls=run.player.reroll or 0,target=1}
   if kind=="final" then b.enemies[1]=spawn(C.final,scale,false)
   elseif kind=="boss" then b.enemies[1]=spawn(data.boss,scale,false)
@@ -41,6 +42,9 @@ function B.new(run,kind)
     b.enemies[1]=spawn(U.choice(data.normal),scale,true)
     b.enemies[2]=spawn(U.choice(data.normal),scale,true)
   else b.enemies[1]=spawn(U.choice(data.normal),scale,false) end
+  if kind=="boss" or kind=="elite" or kind=="final" then
+    for _,e in ipairs(b.enemies) do e.pressure=kind=="final" and 2 or math.max(0,run.chapter-1)*2 end
+  end
   nextTurn(b)
   return b
 end
@@ -77,11 +81,11 @@ function B.plan(p,roll)
   local v=roll.attack
   local cards=Cards.effects(p,v)
   local raw=p.die==100 and math.ceil(v/10) or v
-  local plan={damage=raw+p.atk+Trinkets.bonus(p,"atk")+cards.damage,pierce=cards.pierce,guard=p.def+Trinkets.bonus(p,"def")+roll.defense+cards.guard,
-    heal=cards.heal,special=v==p.die,triggered=cards.triggered,ignoreArmor=false,splash=0}
+  local plan={damage=math.max(0,raw+p.atk+Trinkets.bonus(p,"atk")+cards.damage),pierce=cards.pierce,guard=math.max(0,p.def+Trinkets.bonus(p,"def")+roll.defense+cards.guard),
+    heal=cards.heal,lifesteal=cards.lifesteal,status={poison=cards.poison,burn=cards.burn,bleed=cards.bleed},special=v==p.die,triggered=cards.triggered,ignoreArmor=false,splash=0}
   if plan.special then
     local id=p.class
-    plan.damage=plan.damage+p.power+Trinkets.bonus(p,"power")
+    plan.damage=plan.damage+math.max(0,p.power+Trinkets.bonus(p,"power"))
     if id=="warrior" then plan.damage=plan.damage+8; plan.guard=plan.guard+2
     elseif id=="mage" then plan.damage=plan.damage+5; plan.ignoreArmor=true
     elseif id=="rogue" then plan.damage=plan.damage+7; plan.ignoreArmor=true
@@ -103,7 +107,10 @@ function B.counterTargets(b,p)
       local dealt=0
       if e==primary then dealt=math.max(0,plan.damage-(plan.ignoreArmor and 0 or e.armor+e.armorBonus))+plan.pierce
       elseif plan.splash>0 then dealt=math.max(0,plan.splash-e.armor-e.armorBonus) end
-      if e.hp>dealt then survivors[i]=true end
+      local clone=U.copy(e);clone.hp=math.max(0,clone.hp-dealt)
+      if e==primary then for _,id in ipairs(Status.order) do Status.apply(clone,id,plan.status[id]) end end
+      Status.tick(clone,"poison");Status.tick(clone,"burn")
+      if clone.hp>0 then survivors[i]=true end
     end
   end
   return survivors
@@ -124,12 +131,21 @@ function B.commit(b,p)
     -- Apply armor once to damage; card piercing damage bypasses it.
     local raw=math.max(0,plan.damage-(plan.ignoreArmor and 0 or e.armor+e.armorBonus))+plan.pierce
     b.last.damage=hit(b,e,raw,true)
+    for _,id in ipairs(Status.order) do
+      if plan.status[id]>0 and e.hp>0 then Status.apply(e,id,plan.status[id]);add(b,"statusApply",{e.id,id,plan.status[id]}) end
+    end
   end
   if plan.splash>0 then
     for _,foe in ipairs(b.enemies) do
       if foe~=e and foe.hp>0 then b.last.damage=b.last.damage+hit(b,foe,plan.splash,false) end
     end
   end
+  b.last.heal=b.last.heal+U.heal(p,math.min(plan.lifesteal,b.last.damage))
+  local function tick(foe,id)
+    local damage=Status.tick(foe,id)
+    if damage>0 then add(b,"statusHit",{foe.id,id,damage});b.last.damage=b.last.damage+damage end
+  end
+  for _,foe in ipairs(b.enemies) do tick(foe,"poison");tick(foe,"burn") end
   if not alive(b) then b.phase="won"; return "won" end
   for _,foe in ipairs(b.enemies) do
     if foe.hp>0 then
@@ -139,8 +155,10 @@ function B.commit(b,p)
       add(b,"enemyHit",{foe.id,dmg,blocked})
       if foe.trait=="drain" and dmg>0 then foe.hp=math.min(foe.maxhp,foe.hp+2) end
       if p.hp<=0 then b.phase="lost"; return "lost" end
+      tick(foe,"bleed")
     end
   end
+  if not alive(b) then b.phase="won";return "won" end
   nextTurn(b)
   if b.enemies[b.target].hp<=0 then for i,foe in ipairs(b.enemies) do if foe.hp>0 then b.target=i; break end end end
   return "next"

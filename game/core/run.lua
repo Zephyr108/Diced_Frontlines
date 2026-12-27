@@ -16,9 +16,9 @@ end
 function R.new(classID,mode,profile)
   local c=C.find(C.classes,classID)
   if not c or not R.unlocked(c,profile) or (mode~="campaign" and mode~="endless") then return nil end
-  local p={class=c.id,hp=c.hp,maxhp=c.hp,die=c.die,defDie=0,atk=c.atk,def=c.def,power=0,reroll=0,level=1,xp=0,items={},cards={},trinkets={}}
+  local p={class=c.id,hp=c.hp,maxhp=c.hp,die=c.die,defDie=0,atk=c.atk,def=c.def,power=0,reroll=0,level=1,xp=0,goldBonus=0,items={},cards={},trinkets={}}
   profile.runs=profile.runs+1
-  return {version=3,mode=mode,chapter=1,screen="map",map=Map.generate(),gold=20,wins=0,player=p}
+  return {version=4,mode=mode,chapter=1,screen="map",map=Map.generate(),gold=20,wins=0,player=p}
 end
 function R.startBattle(r,kind)
   r.battle=Battle.new(r,kind); r.screen="battle"
@@ -63,6 +63,7 @@ function R.chooseNode(r,row,lane,profile)
   local n=Map.choose(r.map,row,lane); if not n then return false end
   if n.kind=="shop" then R.openShop(r,profile)
   elseif n.kind=="rest" then r.screen="rest"
+  elseif n.kind=="treasure" then r.treasure={gold=math.random(16,25)};r.gold=r.gold+r.treasure.gold;r.screen="treasure"
   elseif n.kind=="event" then r.event=Events.new();r.screen="event"
   else R.startBattle(r,n.kind) end
   return true
@@ -129,11 +130,13 @@ end
 function R.rollEvent(r,profile) return Events.roll(r,profile,R.maxPower) end
 function R.finishEvent(r,choice) return Events.finish(r,choice) end
 local function addXP(p,n)
+  local levels=0
   p.xp=p.xp+n
   while p.xp>=p.level*20 do
     p.xp=p.xp-p.level*20
-    p.level=p.level+1; p.maxhp=p.maxhp+4; U.heal(p,7); p.atk=p.atk+1
+    p.level=p.level+1;levels=levels+1
   end
+  return levels
 end
 -- One click normally rolls and resolves; an available Relic pauses for a keep/reroll choice.
 function R.roll(r,profile)
@@ -153,10 +156,10 @@ function R.commit(r,profile)
   if result=="lost" then r.screen="result"; r.outcome="lost"
   elseif result=="won" then
     local kind=r.battle.kind
-    local gold=({battle=18,multi=27,elite=35,boss=50,final=80})[kind]+Trinkets.bonus(r.player,"gold")
-    local xp=({battle=12,multi=18,elite=26,boss=40,final=60})[kind]+Trinkets.bonus(r.player,"xp")
+    local gold=math.max(0,({battle=18,multi=27,elite=35,boss=50,final=80})[kind]+Trinkets.bonus(r.player,"gold")+(r.player.goldBonus or 0))
+    local xp=math.max(0,({battle=12,multi=18,elite=26,boss=40,final=60})[kind]+Trinkets.bonus(r.player,"xp"))
     r.gold=r.gold+gold; r.wins=r.wins+1; profile.battles=profile.battles+1
-    addXP(r.player,xp)
+    local levels=addXP(r.player,xp)
     if kind=="elite" then profile.flags.elite=true end
     if kind=="boss" then
       profile.flags.chapter=true
@@ -165,29 +168,86 @@ function R.commit(r,profile)
     end
     if kind=="final" then
       profile.flags.campaign=true; profile.wins=profile.wins+1
-      r.screen="result"; r.outcome="won"
-    else
-      r.reward={kind=kind,gold=gold,xp=xp}
-      r.screen="reward"
     end
+    R.prepareReward(r,kind,gold,xp,levels)
   end
   return true
 end
-function R.reward(r,choice)
-  if r.screen~="reward" then return false end
-  if choice==1 then U.heal(r.player,math.ceil(r.player.maxhp*.20))
-  elseif choice==2 then r.player.atk=r.player.atk+1
-  elseif choice==3 then if r.player.def>=R.maxGuard then return false end; r.player.def=r.player.def+1
-  elseif choice==4 then if r.player.power>=R.maxPower then return false end; r.player.power=r.player.power+1
-  else return false end
-  local kind=r.reward.kind; r.reward=nil; r.battle=nil
-  if kind=="boss" then
-    if r.mode=="campaign" and r.chapter==3 then r.screen="final_gate"
-    else
-      r.chapter=r.chapter+1; r.map=Map.generate(); U.heal(r.player,math.ceil(r.player.maxhp*.25)); r.screen="map"
+R.levelUpgrades={
+  {id="strength",en="Strength",pl="Siła",desc="+2 attack",descPL="+2 ataku",stat="atk",amount=2},
+  {id="vitality",en="Vitality",pl="Witalność",desc="+8 max HP and heal 8",descPL="+8 maks. PŻ i leczenie 8",stat="maxhp",amount=8},
+  {id="guard",en="Aegis",pl="Egida",desc="+1 passive guard",descPL="+1 stałej osłony",stat="def",amount=1},
+  {id="focus",en="Focus",pl="Skupienie",desc="+2 special power",descPL="+2 mocy specjalnej",stat="power",amount=2},
+  {id="fortune",en="Fortune",pl="Fortuna",desc="+3 gold per victory",descPL="+3 złota za zwycięstwo",stat="goldBonus",amount=3}
+}
+local function nextRewardStage(r)
+  local q=r.reward
+  q.levelOptions=nil
+  if q.levels>0 then
+    local pool={}
+    for _,v in ipairs(R.levelUpgrades) do
+      if (v.stat~="def" or r.player.def<R.maxGuard) and (v.stat~="power" or r.player.power<R.maxPower) then pool[#pool+1]=v.id end
     end
+    U.shuffle(pool);q.levelOptions={pool[1],pool[2],pool[3]};q.stage="level"
+  else q.stage="done" end
+end
+function R.prepareReward(r,kind,gold,xp,levels)
+  local p=r.player
+  local q={kind=kind,gold=gold,xp=xp,levels=levels,stage="drop",choices={}}
+  r.reward=q;r.screen="reward"
+  if kind=="elite" then
+    local pool=Trinkets.available(p)
+    if #p.trinkets<Trinkets.slots and #pool>0 then
+      q.drop="trinket";U.shuffle(pool)
+      for i=1,math.min(3,#pool) do q.choices[i]=pool[i].id end
+    else q.bonusGold=20;r.gold=r.gold+20 end
+  elseif kind=="boss" then
+    q.drop="card";local pool=Cards.pool(p,3)
+    for i=1,math.min(3,#pool) do q.choices[i]=Cards.draw(pool,r.chapter).id end
+    q.healed=U.heal(p,p.maxhp)
+  elseif (kind=="battle" or kind=="multi") and math.random(100)<=25 then
+    local card=Cards.draw(Cards.pool(p),r.chapter)
+    if card then q.drop="card";q.choices[1]=card.id end
+  end
+  if #q.choices==0 then nextRewardStage(r) end
+end
+function R.pickReward(r,choice,replaceIndex)
+  if r.screen~="reward" or r.reward.stage~="drop" then return false end
+  local q=r.reward
+  if choice~=0 then
+    local id=q.choices[choice];if not id then return false end
+    if q.drop=="card" then if not Cards.add(r.player,id,replaceIndex) then return false end
+    elseif q.drop=="trinket" then if not Trinkets.add(r.player,id) then return false end
+    else return false end
+  end
+  q.selected=choice==0 and "skipped" or q.choices[choice]
+  q.choices={};nextRewardStage(r);return true
+end
+function R.pickLevel(r,choice)
+  if r.screen~="reward" or r.reward.stage~="level" then return false end
+  local q,p=r.reward,r.player
+  local option=C.find(R.levelUpgrades,q.levelOptions[choice]);if not option then return false end
+  local stat=option.stat
+  if stat=="maxhp" then p.maxhp=p.maxhp+option.amount;U.heal(p,option.amount)
+  elseif stat=="def" then p.def=math.min(R.maxGuard,p.def+option.amount)
+  elseif stat=="power" then p.power=math.min(R.maxPower,p.power+option.amount)
+  else p[stat]=(p[stat] or 0)+option.amount end
+  q.levels=q.levels-1;nextRewardStage(r);return true
+end
+function R.reward(r)
+  if r.screen~="reward" or r.reward.stage~="done" then return false end
+  local kind=r.reward.kind;r.reward=nil;r.battle=nil
+  if kind=="boss" then
+    r.player.hp=r.player.maxhp
+    if r.mode=="campaign" and r.chapter==3 then r.screen="final_gate"
+    else r.chapter=r.chapter+1;r.map=Map.generate();r.screen="map" end
+  elseif kind=="final" then r.screen="result";r.outcome="won"
   else r.screen="map" end
   return true
+end
+function R.finishTreasure(r)
+  if r.screen~="treasure" or not r.treasure then return false end
+  r.treasure=nil;r.screen="map";return true
 end
 function R.enterFinal(r)
   if r.screen~="final_gate" then return false end

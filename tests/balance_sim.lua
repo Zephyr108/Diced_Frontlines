@@ -17,8 +17,8 @@ local function run(class,seed)
       local best,bestScore
       for lane=1,3 do
         if Map.available(r.map,r.map.row+1,lane) then
-          local n=r.map.rows[r.map.row+1][lane]
-          local score=({battle=3,multi=2,elite=4,shop=6,rest=5,event=4,boss=10})[n.kind]+math.random()
+          local n={kind=Map.visible(r.map,r.map.row+1,lane)}
+          local score=({battle=3,multi=2,elite=4,shop=6,rest=5,event=4,boss=10,unknown=4,treasure=5})[n.kind]+math.random()
           if n.kind=="rest" and p.hp/p.maxhp<.7 then score=score+4 end
           if n.kind=="shop" and r.gold>=25 and p.defDie==0 then score=score+2 end
           if n.kind=="elite" and p.hp/p.maxhp<.6 then score=score-3 end
@@ -31,14 +31,32 @@ local function run(class,seed)
         local best=1;for i,e in ipairs(r.battle.enemies) do if e.hp>0 and (r.battle.enemies[best].hp<=0 or e.hp<r.battle.enemies[best].hp) then best=i end end
         B.selectTarget(r.battle,best);assert(R.roll(r,profile))
       else
-        if r.battle.roll.attack<(p.die+1)/2 then assert(R.reroll(r,profile))
+        if r.battle.rerolls>0 and r.battle.roll.attack<(p.die+1)/2 then assert(R.reroll(r,profile))
         else assert(R.commit(r,profile)) end
       end
     elseif r.screen=="reward" then
-      local choice=2
-      if p.hp/p.maxhp<.74 then choice=1
-      elseif p.def<R.maxGuard then choice=3 end
-      assert(R.reward(r,choice))
+      local q=r.reward
+      if q.stage=="drop" then
+        local choice,best
+        for i,id in ipairs(q.choices) do
+          local t=C.find(q.drop=="card" and C.cards or C.trinkets,id)
+          local value
+          if q.drop=="card" then
+            local rule=Cards.rule(t,p.die)
+            value=rule.amount*(rule.last-rule.first+1)/p.die*(t.effect=="poison" and 2 or (t.effect=="burn" or t.effect=="bleed") and 1.5 or 1)
+          else value=t.stat=="def" and 4+t.amount or t.stat=="atk" and 3+t.amount or t.stat=="maxhp" and t.amount*.4 or 2;if t.cursed then value=value-2 end end
+          if not best or value>best then choice,best=i,value end
+        end
+        assert(R.pickReward(r,choice,#p.cards>=Cards.slots and math.random(#p.cards) or nil))
+      elseif q.stage=="level" then
+        local choice,best
+        for i,id in ipairs(q.levelOptions) do
+          local value=({strength=7,vitality=p.hp/p.maxhp<.7 and 9 or 6,guard=10,focus=2,fortune=3})[id]
+          if not best or value>best then choice,best=i,value end
+        end
+        assert(R.pickLevel(r,choice))
+      else assert(R.reward(r)) end
+    elseif r.screen=="treasure" then assert(R.finishTreasure(r))
     elseif r.screen=="event" then assert(R.rollEvent(r,profile));assert(R.finishEvent(r,r.event.outcome.kind=="remove" and 0 or nil))
     elseif r.screen=="rest" then assert(R.rest(r,p.hp/p.maxhp<.8 and 1 or 2))
     elseif r.screen=="shop" then
@@ -55,7 +73,7 @@ local function run(class,seed)
               if it.effect=="guard" then s=s+1.5 end
               if #p.cards>=Cards.slots then s=0 end
             elseif o.kind=="pack" then s=(#p.cards<Cards.slots and r.gold>=it.cost+3) and 6.5 or 0
-            elseif o.kind=="trinket" then s=it.stat=="def" and 8 or it.stat=="atk" and 7 or it.stat=="maxhp" and 6 or 3
+            elseif o.kind=="trinket" then s=it.stat=="def" and 8 or it.stat=="atk" and 7 or it.stat=="maxhp" and 6 or 3;if it.cursed then s=s-3 end
             elseif it.stat=="heal" then s=p.hp/p.maxhp<.65 and 14 or 0
             elseif it.stat=="atk" then s=6
             elseif it.stat=="def" then s=6

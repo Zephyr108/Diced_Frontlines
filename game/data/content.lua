@@ -45,24 +45,24 @@ C.defenseDice={
  {id="def_d8",en="Guard die d8",pl="Kość obrony d8",cost=65,sides=8,unlock="campaign"}
 }
 C.cards={
- {id="ember",en="Ember Mark",pl="Znak żaru",tier="common",cost=18,effect="damage",amount=3,band="low"},
+ {id="ember",en="Ember Mark",pl="Znak żaru",tier="common",cost=18,effect="poison",amount=2,band="low"},
  {id="iron",en="Iron Sigil",pl="Żelazna pieczęć",tier="common",cost=19,effect="guard",amount=3,band="mid"},
  {id="herb",en="Verdant Seal",pl="Zielona pieczęć",tier="common",cost=21,effect="heal",amount=2,band="high"},
  {id="splinter",en="Bone Splinter",pl="Odłamek kości",tier="common",cost=17,effect="pierce",amount=2,band="high"},
  {id="flint",en="Flint",pl="Krzemień",tier="common",cost=18,effect="damage",amount=3,band="mid"},
  {id="bark",en="Bark Ward",pl="Osłona z kory",tier="common",cost=19,effect="guard",amount=3,band="low"},
- {id="moon",en="Moon Shard",pl="Odłamek księżyca",tier="uncommon",cost=24,effect="pierce",amount=4,band="low"},
+ {id="moon",en="Moon Shard",pl="Odłamek księżyca",tier="uncommon",cost=24,effect="bleed",amount=3,band="low"},
  {id="steel",en="Steel Seal",pl="Stalowa pieczęć",tier="uncommon",cost=25,effect="guard",amount=4,band="high"},
  {id="moss",en="Moss Charm",pl="Amulet mchu",tier="uncommon",cost=26,effect="heal",amount=3,band="mid"},
- {id="scorch",en="Scorch",pl="Przypalenie",tier="uncommon",cost=24,effect="damage",amount=4,band="high"},
+ {id="scorch",en="Scorch",pl="Przypalenie",tier="uncommon",cost=24,effect="burn",amount=3,band="high"},
  {id="thorn",en="Thorn Plate",pl="Ciernista płyta",tier="uncommon",cost=25,effect="guard",amount=4,band="mid"},
  {id="pierce",en="Piercing Rune",pl="Runa przebicia",tier="rare",cost=32,effect="pierce",amount=5,band="mid"},
  {id="ash_ward",en="Ward of Ash",pl="Popielna osłona",tier="rare",cost=34,effect="guard",amount=5,band="low"},
- {id="blood",en="Blood Rune",pl="Krwawa runa",tier="rare",cost=36,effect="heal",amount=5,band="high"},
+ {id="blood",en="Blood Rune",pl="Krwawa runa",tier="rare",cost=36,effect="lifesteal",amount=6,band="high"},
  {id="execution",en="Execution Mark",pl="Znak egzekucji",tier="rare",cost=34,effect="damage",amount=6,band="high"},
- {id="soulflare",en="Soulflare",pl="Płomień duszy",tier="epic",cost=52,effect="pierce",amount=7,band="high"},
+ {id="soulflare",en="Soulflare",pl="Płomień duszy",tier="epic",cost=52,effect="burn",amount=5,band="high"},
  {id="bastion",en="Obsidian Bastion",pl="Obsydianowy bastion",tier="epic",cost=54,effect="guard",amount=7,band="mid"},
- {id="harvest",en="Soul Harvest",pl="Żniwa dusz",tier="epic",cost=58,effect="heal",amount=7,band="low"},
+ {id="harvest",en="Soul Harvest",pl="Żniwa dusz",tier="epic",cost=58,effect="lifesteal",amount=8,band="low"},
  {id="sunblade",en="Sunblade",pl="Ostrze słońca",tier="legendary",cost=78,effect="pierce",amount=10,band="low"},
  {id="aegis",en="Eternal Aegis",pl="Wieczna egida",tier="legendary",cost=82,effect="guard",amount=10,band="high"},
  {id="fate",en="Heart of Fate",pl="Serce losu",tier="mythic",cost=115,effect="pierce",amount=14,band="mid"}
@@ -78,7 +78,11 @@ C.trinkets={
  {id="heartstone",en="Heartstone",pl="Kamień serca",stat="maxhp",amount=6,cost=32},
  {id="bloodstone",en="Bloodstone",pl="Krwawy kamień",stat="maxhp",amount=10,cost=48},
  {id="coin",en="Lucky Coin",pl="Szczęśliwa moneta",stat="gold",amount=3,cost=30},
- {id="tome",en="Wanderer's Tome",pl="Księga wędrowca",stat="xp",amount=3,cost=30}
+ {id="tome",en="Wanderer's Tome",pl="Księga wędrowca",stat="xp",amount=3,cost=30},
+ {id="cursed_blade",en="Blood Pact",pl="Krwawy pakt",stat="atk",amount=4,curseStat="def",curseAmount=-1,cost=46,cursed=true},
+ {id="cursed_shell",en="Hollow Shell",pl="Pusta skorupa",stat="def",amount=3,curseStat="atk",curseAmount=-2,cost=46,cursed=true},
+ {id="cursed_heart",en="Devouring Heart",pl="Pożerające serce",stat="maxhp",amount=18,curseStat="xp",curseAmount=-4,cost=48,cursed=true},
+ {id="cursed_coin",en="Greedy Idol",pl="Chciwy idol",stat="gold",amount=10,curseStat="atk",curseAmount=-1,cost=40,cursed=true}
 }
 C.events={
  {id="altar",en="Forsaken altar",pl="Opuszczony ołtarz",desc="A forgotten altar demands a throw of fate.",descPL="Zapomniany ołtarz żąda rzutu losu.",
