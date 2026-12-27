@@ -17,7 +17,7 @@ local R=require("game.core.run")
 local B=require("game.core.battle")
 local C=require("game.data.content")
 UI.init()
-local a={data={version=4,profile=R.profile(),settings={lang="en",fullscreen=false,skin="default"}},screen="menu",classID="warrior",mode="campaign",save=function() end,go=function(self,s) self.screen=s end,fullscreen=noop,
+local a={data={version=5,profile=R.profile(),settings={lang="en",fullscreen=false,skin="default"}},screen="menu",classID="warrior",mode="campaign",save=function() end,go=function(self,s) self.screen=s end,fullscreen=noop,
 animate=function(self,kind,duration,after) self.anim={kind=kind,t=0,duration=duration,after=after} end}
 local checks=0
 local function draw(screen)
@@ -33,11 +33,14 @@ local function finishAnimation()
 end
 for _,lang in ipairs({"en","pl"}) do
   a.data.settings.lang=lang
-  for _,s in ipairs({"menu","confirm","classselect","settings","collection","skins","cardcatalog","trinketcatalog"}) do draw(s) end
-  for _,tier in ipairs(require("game.core.cards").order) do a.catalogTier=tier;draw("cardcatalog") end
+  for _,s in ipairs({"menu","confirm","classselect","settings","collection","skins","cardcatalog","trinketcatalog","bestiary","history"}) do draw(s) end
+  for _,tier in ipairs(require("game.core.cards").order) do a.catalogTier=tier;a.cardPage=1;draw("cardcatalog");a.cardPage=2;draw("cardcatalog") end
+  a.trinketPage=2;draw("trinketcatalog");a.trinketPage=1
+  a.skinPage=2;draw("skins");a.skinPage=1
+  a.bestiaryPage=2;draw("bestiary");a.bestiaryPage=1
   a.data.profile.bestChapter=1;draw("skins");UI.key("3");assert(a.data.settings.skin=="ivory")
   local r=R.new("warrior","campaign",a.data.profile);a.data.run=r
-  draw("run");assert(R.chooseNode(r,1,2,a.data.profile))
+  draw("run");Screens.wheel(a,1);draw("run");Screens.wheel(a,-1);draw("run");assert(R.chooseNode(r,1,3,a.data.profile))
   draw("run");UI.key("space");assert(a.anim and r.battle.phase=="rolled")
   a.anim.t=.2;draw("run");a.anim.t=.75;draw("run")
   finishAnimation();assert(r.screen=="reward" or r.battle.turn==2)
@@ -63,6 +66,6 @@ for _,lang in ipairs({"en","pl"}) do
   R.prepareReward(r,"elite",35,26,0);draw("run");UI.key("1");assert(r.reward.stage=="done");draw("run");UI.key("space")
   r.screen="treasure";r.treasure={gold=20};draw("run");UI.key("space");assert(r.screen=="map")
   r.screen="final_gate";draw("run")
-  r.screen="result";r.outcome="won";draw("run")
+  r.screen="result";r.outcome="won";require("game.core.progress").finish(a.data.profile,r,"won");draw("run");draw("history");UI.key("1");draw("historydetail");draw("bestiary")
 end
 print("UI mock smoke checks passed: "..checks)

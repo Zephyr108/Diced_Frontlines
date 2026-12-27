@@ -81,3 +81,14 @@ Nie kopiujemy konkretnych postaci, poziomów ani zasobów z innych gier. Inspira
 - [x] Brak ulepszania kart; pozostaje 6 rzadkości.
 - [x] Zapis oczekujących wyborów, migracja metaprogresji, symulacje balansu.
 - [ ] Ręczne playtesty, rozbudowa synergii, nowe wzory kart i animacje statusów.
+
+## 0.5 — proceduralny run i metaprogresja
+- [x] Losowa mapa DAG (11–12 kolumn, 25–40 pól, różne długości ścieżek i skróty, jeden miniboss), zoom/pan.
+- [x] 42 karty, 24 trinkiety, synergie statusów/obrony/maksimum i klas.
+- [x] Fazy 4 bossów oraz Burn na graczu.
+- [x] 15 wydarzeń, 2 unikalne dla każdego bioma, możliwość odmowy.
+- [x] Bestiariusz, historia ostatnich 50 runów z możliwością powtórzenia seeda.
+- [x] Powtarzalny generator losowy, osobny seed każdej mapy, zachowany stan zapisu.
+- [x] Standard, Weteran, Koszmar; nowe odblokowywane karty, trinkiety i skiny.
+- [x] Migracja metaprogresji, symulacje kampanii, testy tras i zapisów.
+- [ ] Ręczne testy (zwłaszcza czytelność mapy i fazy bossów), wyważenie synergii, grafiki i animacje.

@@ -6,7 +6,7 @@ function Game:save()
   self.saveError=not Save.write(self.data)
 end
 function Game:go(screen)
-  self.screen=screen; self.replaceOffer=nil; self.replacePack=nil; self.replaceReward=nil; self.inventory=nil; self.anim=nil; UI.focus=0; UI.buttons={}
+  self.screen=screen; self.seedEditing=nil; if love.keyboard and love.keyboard.setTextInput then love.keyboard.setTextInput(false) end; self.replaceOffer=nil; self.replacePack=nil; self.replaceReward=nil; self.inventory=nil; self.anim=nil; UI.focus=0; UI.buttons={}
   if self.data then self:save() end
 end
 function Game:fullscreen()
@@ -46,6 +46,15 @@ function love.mousepressed(x,y,button)
 end
 function love.keypressed(key)
   if key=="f11" then Game:fullscreen(); return end
+  if Game.seedEditing then
+    if key=="backspace" then Game.seedText=(Game.seedText or ""):sub(1,-2)
+    elseif key=="return" or key=="escape" then Game.seedEditing=nil;love.keyboard.setTextInput(false) end
+    return
+  end
   if not Game.anim then UI.key(key) end
 end
+function love.textinput(value)
+  if Game.seedEditing and value:match("^[%w_ %-]+$") then Game.seedText=((Game.seedText or "")..value):sub(1,24) end
+end
+function love.wheelmoved(x,y) if not Game.anim and y~=0 then Screens.wheel(Game,y) end end
 function love.quit() if Game.data then Game:save() end end

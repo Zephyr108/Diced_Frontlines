@@ -5,23 +5,35 @@ local Battle=require("game.core.battle")
 local Cards=require("game.core.cards")
 local Trinkets=require("game.core.trinkets")
 local Events=require("game.core.events")
+local RNG=require("game.core.rng")
+local Progress=require("game.core.progress")
 local R={}
 R.maxGuard=4; R.maxPower=6
 function R.profile()
-  return {version=1,flags={},runs=0,wins=0,battles=0,bestChapter=0,bestEndless=0,specials=0,packs=0,events=0}
+  return Progress.normalize({version=1,flags={},runs=0,wins=0,battles=0,bestChapter=0,bestEndless=0,specials=0,packs=0,events=0})
 end
 function R.unlocked(entry,profile)
   return not entry.unlock or profile.flags[entry.unlock]==true
 end
-function R.new(classID,mode,profile)
+function R.chapterMap(seed,chapter)
+  local state={rng=RNG.seed(tostring(seed)..":"..chapter..":map")}
+  return U.withRun(state,function() return Map.generate() end)
+end
+function R.new(classID,mode,profile,seed,difficulty)
+  Progress.normalize(profile);difficulty=difficulty or 1
+  if type(difficulty)~="number" or difficulty%1~=0 or difficulty<1 or difficulty>profile.difficulty then return nil end
   local c=C.find(C.classes,classID)
   if not c or not R.unlocked(c,profile) or (mode~="campaign" and mode~="endless") then return nil end
-  local p={class=c.id,hp=c.hp,maxhp=c.hp,die=c.die,defDie=0,atk=c.atk,def=c.def,power=0,reroll=0,level=1,xp=0,goldBonus=0,items={},cards={},trinkets={}}
+  local p={class=c.id,hp=c.hp,maxhp=c.hp,die=c.die,defDie=0,atk=c.atk,def=c.def,power=0,reroll=0,level=1,xp=0,goldBonus=0,items={},cards={},trinkets={},unlocks=U.copy(profile.flags),revived=false}
   profile.runs=profile.runs+1
-  return {version=4,mode=mode,chapter=1,screen="map",map=Map.generate(),gold=20,wins=0,player=p}
+  local n=RNG.seed(seed)
+  local r={version=5,mode=mode,chapter=1,screen="map",gold=20,wins=0,player=p,seed=n,rng=n,difficulty=difficulty,rooms=0,turns=0,specials=0,damage=0}
+  r.map=R.chapterMap(r.seed,r.chapter)
+  return r
 end
-function R.startBattle(r,kind)
+function R.startBattle(r,kind,profile)
   r.battle=Battle.new(r,kind); r.screen="battle"
+  if profile then Progress.discover(profile,r.battle) end
 end
 function R.offerEntry(offer)
   if not offer then return nil end
@@ -32,7 +44,7 @@ function R.openShop(r,profile)
   local p=r.player
   local gear={}
   for _,item in ipairs(C.items) do
-    if item.id~="potion" and R.unlocked(item,profile)
+    if item.id~="potion" and R.unlocked(item,{flags=p.unlocks})
       and (item.stat~="reroll" or (p.reroll==0 and p.die>1))
       and (item.stat~="def" or p.def<R.maxGuard)
       and (item.stat~="power" or p.power<R.maxPower) then gear[#gear+1]=item.id end
@@ -41,9 +53,9 @@ function R.openShop(r,profile)
   local offers={{kind="item",id="potion"},{kind="pack",id="sealed_pack"}}
   local function add(kind,id) offers[#offers+1]={kind=kind,id=id} end
   local defense={}
-  for _,d in ipairs(C.defenseDice) do if d.sides>p.defDie and R.unlocked(d,profile) then defense[#defense+1]=d end end
+  for _,d in ipairs(C.defenseDice) do if d.sides>p.defDie and R.unlocked(d,{flags=p.unlocks}) then defense[#defense+1]=d end end
   -- Exactly one optional defense offer; even if all tiers are unlocked, the chance remains 35%.
-  local stocked= #defense>0 and math.random(100)<=35
+  local stocked= #defense>0 and U.random(100)<=35
   if stocked then
     local weights={4,2,1}
     local weighted={}
@@ -53,7 +65,7 @@ function R.openShop(r,profile)
   local cardPool=Cards.pool(p)
   for _=1,math.min(2,#cardPool) do add("card",Cards.draw(cardPool,r.chapter).id) end
   local trinkets=Trinkets.available(p)
-  if #p.trinkets<Trinkets.slots and #trinkets>0 and math.random(100)<=45 then add("trinket",U.choice(trinkets).id) end
+  if #p.trinkets<Trinkets.slots and #trinkets>0 and U.random(100)<=45 then add("trinket",U.choice(trinkets).id) end
   for _,id in ipairs(gear) do if #offers<7 then add("item",id) end end
   r.shop={offers=offers,sold={}}
   r.screen="shop"
@@ -61,11 +73,12 @@ end
 function R.chooseNode(r,row,lane,profile)
   if r.screen~="map" then return false end
   local n=Map.choose(r.map,row,lane); if not n then return false end
+  r.rooms=r.rooms+1
   if n.kind=="shop" then R.openShop(r,profile)
   elseif n.kind=="rest" then r.screen="rest"
-  elseif n.kind=="treasure" then r.treasure={gold=math.random(16,25)};r.gold=r.gold+r.treasure.gold;r.screen="treasure"
-  elseif n.kind=="event" then r.event=Events.new();r.screen="event"
-  else R.startBattle(r,n.kind) end
+  elseif n.kind=="treasure" then r.treasure={gold=U.random(16,25)};r.gold=r.gold+r.treasure.gold;r.screen="treasure"
+  elseif n.kind=="event" then r.event=Events.new(r);r.screen="event"
+  else R.startBattle(r,n.kind,profile) end
   return true
 end
 function R.canBuy(r,index)
@@ -95,7 +108,7 @@ function R.buy(r,index,replaceIndex,profile)
     if not profile then return false end
     local pool=Cards.pool(p);local choices={}
     for i=1,3 do choices[i]=Cards.draw(pool,r.chapter).id end
-    r.pack={choices=choices};r.screen="pack";profile.packs=(profile.packs or 0)+1
+    r.pack={choices=choices};r.screen="pack";profile.packs=(profile.packs or 0)+1;Progress.normalize(profile)
   elseif offer.kind=="trinket" then
     if not Trinkets.add(p,item.id) then return false end
   elseif offer.kind=="defense" then
@@ -127,7 +140,8 @@ function R.rest(r,choice)
   else return false end
   r.screen="map"; return true
 end
-function R.rollEvent(r,profile) return Events.roll(r,profile,R.maxPower) end
+function R.rollEvent(r,profile) local ok=Events.roll(r,profile,R.maxPower);if ok then Progress.normalize(profile) end;return ok end
+function R.skipEvent(r) if r.screen~="event" or r.event.roll then return false end;r.event=nil;r.screen="map";return true end
 function R.finishEvent(r,choice) return Events.finish(r,choice) end
 local function addXP(p,n)
   local levels=0
@@ -148,27 +162,30 @@ function R.reroll(r,profile)
   if r.screen~="battle" or not Battle.reroll(r.battle,r.player) then return false end
   return R.commit(r,profile)
 end
+function R.beginRoll(r) return r.screen=="battle" and Battle.roll(r.battle,r.player) end
+function R.beginReroll(r) return r.screen=="battle" and Battle.reroll(r.battle,r.player) end
 function R.commit(r,profile)
   if r.screen~="battle" then return false end
   local result=Battle.commit(r.battle,r.player)
   if not result then return false end
-  if r.battle.last and r.battle.last.special then profile.specials=(profile.specials or 0)+1 end
-  if result=="lost" then r.screen="result"; r.outcome="lost"
+  Progress.discover(profile,r.battle)
+  r.turns=r.turns+1;r.damage=r.damage+(r.battle.last.damage or 0)
+  if r.battle.last and r.battle.last.special then profile.specials=(profile.specials or 0)+1;r.specials=r.specials+1 end
+  if result=="lost" then r.screen="result"; Progress.finish(profile,r,"lost")
   elseif result=="won" then
-    local kind=r.battle.kind
-    local gold=math.max(0,({battle=18,multi=27,elite=35,boss=50,final=80})[kind]+Trinkets.bonus(r.player,"gold")+(r.player.goldBonus or 0))
+    local kind=r.battle.kind;r.lastEnemy=r.battle.enemies[1].id
+    local gold=math.max(0,({battle=18,multi=27,elite=35,boss=50,final=80})[kind]+Trinkets.bonus(r.player,"gold")+(r.player.goldBonus or 0)+(r.battle.bonusGold or 0))
     local xp=math.max(0,({battle=12,multi=18,elite=26,boss=40,final=60})[kind]+Trinkets.bonus(r.player,"xp"))
     r.gold=r.gold+gold; r.wins=r.wins+1; profile.battles=profile.battles+1
     local levels=addXP(r.player,xp)
     if kind=="elite" then profile.flags.elite=true end
     if kind=="boss" then
-      profile.flags.chapter=true
+      profile.flags.chapter=true;r.player.unlocks.chapter=true
       profile.bestChapter=math.max(profile.bestChapter,r.chapter)
       if r.mode=="endless" then profile.bestEndless=math.max(profile.bestEndless,r.chapter) end
     end
-    if kind=="final" then
-      profile.flags.campaign=true; profile.wins=profile.wins+1
-    end
+    if kind=="final" then r.lastEnemy=r.battle.enemies[1].id;Progress.finish(profile,r,"won") end
+    Progress.normalize(profile)
     R.prepareReward(r,kind,gold,xp,levels)
   end
   return true
@@ -205,7 +222,7 @@ function R.prepareReward(r,kind,gold,xp,levels)
     q.drop="card";local pool=Cards.pool(p,3)
     for i=1,math.min(3,#pool) do q.choices[i]=Cards.draw(pool,r.chapter).id end
     q.healed=U.heal(p,p.maxhp)
-  elseif (kind=="battle" or kind=="multi") and math.random(100)<=25 then
+  elseif (kind=="battle" or kind=="multi") and U.random(100)<=25 then
     local card=Cards.draw(Cards.pool(p),r.chapter)
     if card then q.drop="card";q.choices[1]=card.id end
   end
@@ -240,7 +257,7 @@ function R.reward(r)
   if kind=="boss" then
     r.player.hp=r.player.maxhp
     if r.mode=="campaign" and r.chapter==3 then r.screen="final_gate"
-    else r.chapter=r.chapter+1;r.map=Map.generate();r.screen="map" end
+    else r.chapter=r.chapter+1;r.map=R.chapterMap(r.seed,r.chapter);r.screen="map" end
   elseif kind=="final" then r.screen="result";r.outcome="won"
   else r.screen="map" end
   return true
@@ -249,8 +266,16 @@ function R.finishTreasure(r)
   if r.screen~="treasure" or not r.treasure then return false end
   r.treasure=nil;r.screen="map";return true
 end
-function R.enterFinal(r)
+function R.enterFinal(r,profile)
   if r.screen~="final_gate" then return false end
-  R.startBattle(r,"final"); return true
+  R.startBattle(r,"final",profile); return true
+end
+function R.abandon(r,profile)
+  if r and not r.recorded then Progress.finish(profile,r,"abandoned") end
+end
+-- All gameplay rolls are scoped to this run's serialized RNG.
+for _,key in ipairs({"startBattle","openShop","chooseNode","buy","rollEvent","roll","reroll","beginRoll","beginReroll","commit","prepareReward","pickReward","pickLevel","reward","enterFinal"}) do
+  local fn=R[key]
+  R[key]=function(r,...) return U.withRun(r,fn,...) end
 end
 return R

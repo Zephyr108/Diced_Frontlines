@@ -7,6 +7,7 @@ local Cards=require("game.core.cards")
 local Trinkets=require("game.core.trinkets")
 local Events=require("game.core.events")
 local Achievements=require("game.core.achievements")
+local Progress=require("game.core.progress")
 local S={}
 local A
 local function T(en,pl) return A.data.settings.lang=="pl" and pl or en end
@@ -42,7 +43,7 @@ function S.menu()
   UI.text("FRONTLINES",64,217,640,"hero","white")
   UI.text(T("A tactical journey through a world ruled by chance.","Taktyczna wyprawa przez świat rządzony przez los."),68,309,570,"medium","muted")
   UI.line(68,380,606,380,"gold",2)
-  UI.text("2.0  /  "..T("Prototype 0.4","Prototyp 0.4"),68,394,550,"small","muted")
+  UI.text("2.0  /  "..T("Prototype 0.5","Prototyp 0.5"),68,394,550,"small","muted")
   local live=A.data.run and A.data.run.screen~="result"
   local list={
     {T("New run","Nowa rozgrywka"),function() A:go(live and "confirm" or "classselect") end,"n"},
@@ -78,16 +79,28 @@ function S.classselect()
       UI.text(req[c.unlock],x+12,y+157,260,"tiny","red")
     end
   end
-  UI.text(T("Mode","Tryb"),48,553,150,"small","muted")
-  button(T("Campaign","Kampania"),48,578,150,46,function() A.mode="campaign" end,nil,{selected=A.mode=="campaign",font="small"})
-  button("Endless",206,578,145,46,function() A.mode="endless" end,nil,{selected=A.mode=="endless",font="small"})
-  UI.text(T("Class die: d","Kość klasowa: d")..(C.find(C.classes,A.classID).die),380,560,470,"medium","gold")
-  UI.text(T("Defense dice are optional shop items.","Kości obrony można znaleźć w sklepie."),380,594,470,"small","muted")
-  button(T("Begin run","Rozpocznij"),870,570,362,54,function()
-    local r=R.new(A.classID,A.mode,A.data.profile)
-    if r then A.data.run=r; A:go("run"); save() end
+  button(T("Campaign","Kampania"),48,550,150,43,function() A.mode="campaign" end,nil,{selected=A.mode=="campaign",font="small"})
+  button("Endless",206,550,145,43,function() A.mode="endless" end,nil,{selected=A.mode=="endless",font="small"})
+  A.difficulty=A.difficulty or 1
+  for i,d in ipairs(Progress.difficulties) do
+    button(name(d)..(i>A.data.profile.difficulty and " *" or ""),370+(i-1)*147,550,138,43,function() A.difficulty=i end,nil,{selected=A.difficulty==i,disabled=i>A.data.profile.difficulty,font="small"})
+  end
+  UI.text(T("Seed (blank = random)","Seed (pusty = losowy)"),48,604,330,"tiny","muted")
+  local seed=A.seedText or ""
+  button(seed=="" and T("Random","Losowy") or seed,48,624,306,49,function() A.seedEditing=true;if love.keyboard and love.keyboard.setTextInput then love.keyboard.setTextInput(true) end end,nil,{selected=A.seedEditing,font="small"})
+  button(T("Clear","Wyczyść"),365,624,100,49,function() A.seedText="" end,nil,{font="small"})
+  local active=A.data.run and A.data.run.screen~="result"
+  UI.text(active and T("Starting replaces your active run.","Rozpoczęcie zastąpi aktywny run.") or T("Difficulty unlocks after winning the campaign.","Trudności odblokowują się po wygranej kampanii."),480,615,350,"tiny",active and "red" or "muted")
+  button(T("Begin run","Rozpocznij"),870,550,362,54,function()
+    local r=R.new(A.classID,A.mode,A.data.profile,A.seedText,A.difficulty)
+    if r then
+      R.abandon(A.data.run,A.data.profile);A.data.run=r; A.seedEditing=nil
+      if love.keyboard and love.keyboard.setTextInput then love.keyboard.setTextInput(false) end
+      A.mapZoom=1;A.mapOffset=0;A.mapKey=nil;A:go("run"); save()
+    end
   end,"return",{primary=true})
   back()
+
 end
 function S.settings()
   heading(T("Settings","Ustawienia"))
@@ -114,13 +127,18 @@ function S.collection()
   UI.text(#C.trinkets..T(" bound trinkets"," trinkietów"),868,355,344,"medium","white")
   button(T("Card catalog","Katalog kart"),868,420,344,58,function() A:go("cardcatalog") end,"c",{font="small"})
   button(T("Trinkets","Trinkiety"),868,492,344,58,function() A:go("trinketcatalog") end,"t",{font="small"})
+  button(T("Bestiary","Bestiariusz"),48,645,250,48,function() A.bestiaryPage=1;A:go("bestiary") end,"b",{font="small"})
+  button(T("Run history","Historia runów"),315,645,250,48,function() A.historyPage=1;A:go("history") end,"h",{font="small"})
   back()
 end
 function S.skins()
   heading(T("Achievements & dice skins","Osiągnięcia i skiny kości"),T("Select an unlocked skin. Cosmetics never change the odds.","Wybierz odblokowany skin. Wygląd nie zmienia szans."))
   local selected=Achievements.skin(A.data).id
-  for i,skin in ipairs(C.skins) do
-    local x=48+((i-1)%3)*400;local y=145+math.floor((i-1)/3)*232
+  local page=A.skinPage or 1
+  for slot=1,6 do
+    local i=(page-1)*6+slot;local skin=C.skins[i]
+    if skin then
+    local x=48+((slot-1)%3)*400;local y=145+math.floor((slot-1)/3)*232
     local unlocked=Achievements.unlocked(A.data.profile,skin)
     UI.panel(x,y,384,216,selected==skin.id and "raised" or "panel")
     if selected==skin.id then UI.rect(x,y,384,216,skin.color,"line") end
@@ -133,46 +151,96 @@ function S.skins()
     end
     button(selected==skin.id and T("Equipped","Wybrany") or unlocked and T("Equip","Wybierz") or T("Locked","Zablokowany"),x+16,y+174,352,32,function()
       if Achievements.equip(A.data,skin.id) then save() end
-    end,tostring(i),{disabled=not unlocked or selected==skin.id,font="small"})
+    end,tostring(slot),{disabled=not unlocked or selected==skin.id,font="small"})
+    end
   end
+  button("‹",48,645,80,48,function() A.skinPage=math.max(1,page-1) end,nil,{disabled=page==1})
+  UI.text(page.."/"..math.ceil(#C.skins/6),145,659,90,"small","muted","center")
+  button("›",250,645,80,48,function() A.skinPage=math.min(math.ceil(#C.skins/6),page+1) end,nil,{disabled=page>=math.ceil(#C.skins/6)})
   back(nil,function() A:go("collection") end)
 end
 local labels={battle={"Battle","Walka"},multi={"Ambush","Zasadzka"},shop={"Shop","Sklep"},elite={"Mini-boss","Miniboss"},event={"Event","Wydarzenie"},rest={"Camp","Obóz"},boss={"Boss","Boss"},unknown={"?","?"},treasure={"Treasure","Skarb"}}
 local colors={battle="blue",multi="red",shop="gold",elite="red",event="blue",rest="green",boss="gold",unknown="muted",treasure="gold"}
 local function nodeLabel(kind) return T(labels[kind][1],labels[kind][2]) end
-local function xy(row,lane) return 51+(row-1)*174,205+(lane-1)*140 end
+local function mapGeometry(r)
+  local zoom=A.mapZoom or 1
+  local step=1080/(#r.map.rows-1)*zoom
+  local w=math.min(140,90*zoom)
+  local extent=step*(#r.map.rows-1)+w
+  local maxOffset=math.max(0,extent-1184)
+  A.mapOffset=math.max(0,math.min(maxOffset,A.mapOffset or 0))
+  return step,w,maxOffset
+end
+local function mapZoom(r,delta)
+  A.mapZoom=math.max(1,math.min(2.4,(A.mapZoom or 1)+delta))
+  local step,w,maxOffset=mapGeometry(r)
+  A.mapOffset=math.max(0,math.min(maxOffset,step*math.max(0,r.map.row-1)-440))
+end
+function S.wheel(app,y)
+  A=app
+  if app.screen=="run" and app.data.run and app.data.run.screen=="map" and not app.inventory then
+    mapZoom(app.data.run,y>0 and .2 or -.2)
+  end
+end
 function S.map(r)
   local chapter=C.chapters[(r.chapter-1)%#C.chapters+1]
   UI.background(chapter.id)
-  runHeader(r,T("Chapter ","Rozdział ")..r.chapter,T(chapter.en,chapter.pl).."  /  "..(r.mode=="campaign" and T("Campaign","Kampania") or "Endless"))
-  UI.text(T("Choose a connected location.","Wybierz połączoną lokację."),50,142,1180,"body","muted")
-  for row=1,#r.map.rows-1 do for lane=1,3 do
-    if r.map.rows[row][lane] then
+  runHeader(r,T("Chapter ","Rozdział ")..r.chapter,T(chapter.en,chapter.pl).."  /  "..name(Progress.difficulties[r.difficulty]).."  /  Seed "..r.seed)
+  local key=r.chapter..":"..r.map.row
+  if A.mapKey~=key then
+    A.mapKey=key
+    local step,w,maxOffset=mapGeometry(r)
+    A.mapOffset=math.max(0,math.min(maxOffset,step*math.max(0,r.map.row-1)-440))
+  end
+  local step,w,maxOffset=mapGeometry(r);local h=65
+  local function xy(row,lane) return 48+(row-1)*step-A.mapOffset,205+(lane-1)*79 end
+  UI.text(T("Follow the paths. Gold = travelled route.","Wybierz połączenie. Złoty = przebyta trasa."),48,144,560,"small","muted")
+  button("−",657,134,48,40,function() mapZoom(r,-.2) end,nil,{disabled=(A.mapZoom or 1)<=1})
+  UI.text(math.floor((A.mapZoom or 1)*100+.5).."%",711,144,76,"small","gold","center")
+  button("+",790,134,48,40,function() mapZoom(r,.2) end,nil,{disabled=(A.mapZoom or 1)>=2.4})
+  button("‹",858,134,54,40,function() A.mapOffset=math.max(0,A.mapOffset-200) end,nil,{disabled=A.mapOffset<=0})
+  button("›",920,134,54,40,function() A.mapOffset=math.min(maxOffset,A.mapOffset+200) end,nil,{disabled=A.mapOffset>=maxOffset})
+  UI.text(#r.map.route.." / "..#r.map.rows,990,144,240,"small","muted","right")
+  UI.panel(40,188,1200,410)
+  local function line(x1,y1,x2,y2,c,t)
+    if x2<48 or x1>1232 then return end
+    if x1<48 and x2>x1 then y1=y1+(y2-y1)*(48-x1)/(x2-x1);x1=48 end
+    if x2>1232 and x2>x1 then y2=y1+(y2-y1)*(1232-x1)/(x2-x1);x2=1232 end
+    UI.line(x1,y1,x2,y2,c,t)
+  end
+  local routeEdges={}
+  for i=1,#r.map.route-1 do local a,b=r.map.route[i],r.map.route[i+1];routeEdges[a.row..":"..a.lane..":"..b.row..":"..b.lane]=true end
+  for row=1,#r.map.rows do for lane=1,5 do
+    local n=r.map.rows[row][lane]
+    if n then
       local x,y=xy(row,lane)
-      for l=1,3 do if math.abs(lane-l)<=1 and r.map.rows[row+1][l] then
-        local x2,y2=xy(row+1,l)
-        local done=r.map.path[row]==lane and r.map.path[row+1]==l
-        UI.line(x+76,y+43,x2+76,y2+43,done and "gold" or "border",done and 3 or 1)
-      end end
-    end
-  end end
-  for row=1,#r.map.rows do
-    for lane=1,3 do
-      local n=r.map.rows[row][lane]
-      if n then
-        local x,y=xy(row,lane)
-        local available=Map.available(r.map,row,lane)
-        local visited=r.map.path[row]==lane
-        local kind=Map.visible(r.map,row,lane)
-        local hover=UI.hit(x,y,152,88,function() if R.chooseNode(r,row,lane,A.data.profile) then refresh() end end,available and tostring(lane) or nil,not available)
-        UI.panel(x,y,152,88,(available or visited) and "raised" or "panel")
-        if available or visited then UI.rect(x,y,152,88,hover and "white" or (visited and "gold" or colors[kind]),"line") end
-        UI.text(nodeLabel(kind),x+4,y+12,144,"medium",(available or visited) and "white" or "muted","center")
-        UI.text(visited and T("Visited","Odwiedzone") or (available and T("Enter  [","Wejdź  [")..lane.."]" or "—"),x+4,y+53,144,"small",visited and "gold" or "muted","center")
+      for _,e in ipairs(n.next) do
+        local x2,y2=xy(e.row,e.lane)
+        local done=routeEdges[row..":"..lane..":"..e.row..":"..e.lane]
+        local reachable=r.map.row==row and r.map.lane==lane
+        line(x+w/2,y+h/2,x2+w/2,y2+h/2,done and "gold" or reachable and "white" or e.row>row+1 and "blue" or "border",done and 3 or reachable and 2 or 1)
       end
     end
-  end
-  UI.text(T("? = hidden encounter   |   One mini-boss per chapter","? = nieznane pole   |   Jeden miniboss na rozdział."),48,656,870,"small","muted")
+  end end
+  local optionKeys={}
+  for i,e in ipairs(Map.options(r.map)) do optionKeys[e.row..":"..e.lane]=i end
+  for row=1,#r.map.rows do for lane=1,5 do
+    local n=r.map.rows[row][lane]
+    if n then
+      local x,y=xy(row,lane);local idx=optionKeys[row..":"..lane]
+      if x>=47.9 and x+w<=1232.1 then
+        local visited=r.map.path[row]==lane;local kind=Map.visible(r.map,row,lane)
+        local hover=UI.hit(x,y,w,h,function() if R.chooseNode(r,row,lane,A.data.profile) then refresh() end end,idx and tostring(idx) or nil,not idx)
+        local tone=visited and "gold" or colors[kind]
+        UI.panel(x,y,w,h,(idx or visited) and "raised" or "panel")
+        UI.rect(x,y,w,h,hover and "white" or (idx or visited or kind~="unknown") and tone or "border","line")
+        local label=kind=="shop" and "$" or kind=="elite" and "Mini" or kind=="event" and T("Event","Event") or nodeLabel(kind)
+        UI.text(label,x+3,y+8,w-6,kind=="unknown" and "medium" or "small",idx and "white" or tone,"center")
+        UI.text(visited and "✓" or idx and "["..idx.."]" or "—",x+3,y+40,w-6,"tiny",visited and "gold" or "muted","center")
+      end
+    end
+  end end
+  UI.text(T("? unknown   $ shop   Mini miniboss   Boss chapter boss   Blue links = shortcuts","? ukryte   $ sklep   Mini miniboss   Boss rozdziału   Niebieskie ścieżki = skróty"),48,609,1184,"tiny","muted")
   runBack()
 end
 local function enemyName(eid)
@@ -195,6 +263,11 @@ local function effectText(effect,amount)
   if effect=="burn" then return statusName(effect).." "..amount.." × 2" end
   if effect=="bleed" then return statusName(effect).." "..amount..T(" × 2 attacks"," × 2 ataki") end
   if effect=="lifesteal" then return statusName(effect)..T(" up to "," do ")..amount.." HP" end
+  if effect=="poisonAmp" then return T("Poison synergy +","Synergia trucizny +")..amount end
+  if effect=="burnAmp" then return T("Burn synergy +","Synergia podpalenia +")..amount end
+  if effect=="bleedAmp" then return T("Bleed synergy +","Synergia krwawienia +")..amount end
+  if effect=="guardstrike" then return T("Guard → damage up to ","Osłona → obr. do ")..amount end
+  if effect=="special" then return T("Max roll: +","Maks. rzut: +")..amount..T(" damage"," obr.") end
   local labels={damage=T("damage","obrażeń"),pierce=T("piercing damage","obrażeń przebijających"),guard=T("guard","osłony"),heal=T("healing","leczenia")}
   return "+"..amount.." "..labels[effect]
 end
@@ -204,39 +277,128 @@ local function cardRule(card,p)
 end
 
 local function trinketRule(t)
-  local labels={atk=T("attack","ataku"),def=T("guard","osłony"),power=T("special power","mocy specjalnej"),maxhp=T("max HP","maks. PŻ"),gold=T("gold per victory","złota po zwycięstwie"),xp=T("XP per victory","XP po zwycięstwie")}
+  local labels={atk=T("attack","ataku"),def=T("guard","osłony"),power=T("special power","mocy specjalnej"),maxhp=T("max HP","maks. PŻ"),gold=T("gold per victory","złota po zwycięstwie"),xp=T("XP per victory","XP po zwycięstwie"),poisonBoost=T("poison potency","mocy trucizny"),burnBoost=T("burn potency","mocy podpalenia"),bleedBoost=T("bleed potency","mocy krwawienia"),lifestealBoost=T("lifesteal","kradzieży życia"),critGold=T("G on max roll (cap 18/battle)","G za maks. rzut (maks. 18/walkę)"),reroll=T("reroll per fight (cap 2)","przerzut na walkę (maks. 2)"),guardStrike=T("damage from guard","obr. z osłony"),specialGuard=T("guard on max roll","osłony przy maks. rzucie")}
+  if t.stat=="revive" then return T("Once per run: revive with 30% HP","Raz na run: wskrzeszenie z 30% PŻ") end
   return "+"..t.amount.." "..labels[t.stat]..(t.cursed and ("  /  "..t.curseAmount.." "..labels[t.curseStat]) or "")
 end
 function S.cardcatalog()
   heading(T("Card catalog","Katalog kart"),T("Trigger ranges and actual potency depend on the class die.","Zakres oczek i faktyczna moc zależą od kości klasy."))
   local tier=A.catalogTier or "common"
   for i,id in ipairs(Cards.order) do
-    button(rarity({tier=id}),48+(i-1)*200,143,184,45,function() A.catalogTier=id end,tostring(i),{selected=id==tier,font="small"})
+    button(rarity({tier=id}),48+(i-1)*200,143,184,45,function() A.catalogTier=id;A.cardPage=1 end,tostring(i),{selected=id==tier,font="small"})
   end
-  local index=0
-  for _,c in ipairs(C.cards) do if c.tier==tier then
-    local x=48+(index%3)*400;local y=211+math.floor(index/3)*187;index=index+1
-    UI.panel(x,y,384,171);UI.art("assets/cards/"..c.id..".png",x+10,y+12,82,82,tierColor(c))
-    UI.text(name(c),x+102,y+15,270,"medium",tierColor(c))
-    UI.text(effectText(c.effect,c.amount),x+102,y+57,270,"small")
-    UI.text(c.cost.." G",x+102,y+97,270,"small","gold")
-    UI.text(rarity(c),x+12,y+139,350,"tiny","muted")
+  local list={} for _,c in ipairs(C.cards) do if c.tier==tier then list[#list+1]=c end end
+  local page=math.min(A.cardPage or 1,math.ceil(#list/6))
+  for slot=1,6 do local c=list[(page-1)*6+slot];if c then
+    local x=48+((slot-1)%3)*400;local y=211+math.floor((slot-1)/3)*177
+    local locked=not R.unlocked(c,A.data.profile)
+    UI.panel(x,y,384,164);UI.art("assets/cards/"..c.id..".png",x+10,y+12,82,82,locked and "muted" or tierColor(c))
+    UI.text(name(c),x+102,y+15,270,"medium",locked and "muted" or tierColor(c))
+    UI.text(effectText(c.effect,c.amount),x+102,y+62,270,"small")
+    UI.text(c.cost.." G",x+102,y+96,270,"small","gold")
+    local req=c.unlock and Progress.requirements[c.unlock]
+    UI.text(locked and req and T(req[1],req[2]) or rarity(c),x+12,y+132,350,"tiny",locked and "red" or "muted")
   end end
-  UI.text(T("Poison: 3 turns • Burn: 2 turns, both before counter • Bleed: after 2 enemy attacks","Trucizna: 3 tury • Podpalenie: 2 tury, oba przed kontrą • Krwawienie: po atakach wroga (2 razy)"),48,590,1184,"tiny","muted")
-  UI.text(T("Lifesteal: heal up to the displayed amount, limited by actual direct damage.","Kradzież życia: leczenie do podanej wartości, ograniczone faktycznymi obrażeniami bezpośrednimi."),48,612,1184,"tiny","muted")
+  UI.text(T("Synergy cards enhance new status applications or activate when that status is already on the target.","Karty synergii wzmacniają nową aplikację statusu lub działają, jeśli cel już ma ten status."),48,570,1184,"tiny","muted")
+  UI.text(T("Poison: 3 turns • Burn: 2 turns • Bleed: after 2 enemy attacks • Lifesteal: direct damage","Trucizna: 3 tury • Podpalenie: 2 tury • Krwawienie: po 2 atakach • Kradzież życia: obr. bezpośrednie"),48,592,1184,"tiny","muted")
+  button("‹",48,645,80,48,function() A.cardPage=math.max(1,page-1) end,nil,{disabled=page==1})
+  UI.text(page.."/"..math.ceil(#list/6),145,659,90,"small","muted","center")
+  button("›",250,645,80,48,function() A.cardPage=math.min(math.ceil(#list/6),page+1) end,nil,{disabled=page>=math.ceil(#list/6)})
   back(nil,function() A:go("collection") end)
 end
 function S.trinketcatalog()
   heading(T("Trinkets","Trinkiety"),T("Bound for the run; only a purification event may remove one.","Wiązane na cały run; usunięcie tylko w wydarzeniu oczyszczenia."))
-  for i,t in ipairs(C.trinkets) do
-    local x=48+((i-1)%3)*400;local y=140+math.floor((i-1)/3)*95
-    local tone=t.cursed and "red" or "gold"
-    UI.panel(x,y,384,86,"trinket");UI.rect(x,y,384,86,tone,"line");UI.art("assets/trinkets/"..t.id..".png",x+8,y+12,55,60,tone)
-    UI.text(name(t)..(t.cursed and T(" • Cursed"," • Klątwa") or ""),x+66,y+6,310,"small",tone)
-    UI.text(trinketRule(t),x+66,y+29,310,"tiny","white")
-    UI.text(t.cost.." G",x+66,y+66,310,"tiny","muted")
+  local page=A.trinketPage or 1
+  for slot=1,12 do
+    local t=C.trinkets[(page-1)*12+slot]
+    if t then
+      local x=48+((slot-1)%3)*400;local y=140+math.floor((slot-1)/3)*118
+      local locked=not R.unlocked(t,A.data.profile)
+      local tone=locked and "muted" or t.cursed and "red" or "gold"
+      UI.panel(x,y,384,110,"trinket");UI.rect(x,y,384,110,tone,"line");UI.art("assets/trinkets/"..t.id..".png",x+8,y+12,55,60,tone)
+      UI.text(name(t)..(t.cursed and T(" • Cursed"," • Klątwa") or ""),x+66,y+6,310,"small",tone)
+      UI.text(trinketRule(t),x+66,y+30,310,"tiny","white")
+      local req=t.unlock and Progress.requirements[t.unlock]
+      UI.text(locked and req and T(req[1],req[2]) or t.cost.." G",x+66,y+79,310,"tiny",locked and "red" or "muted")
+    end
   end
+  button("‹",48,645,80,48,function() A.trinketPage=math.max(1,page-1) end,nil,{disabled=page==1})
+  UI.text(page.."/"..math.ceil(#C.trinkets/12),145,659,90,"small","muted","center")
+  button("›",250,645,80,48,function() A.trinketPage=math.min(math.ceil(#C.trinkets/12),page+1) end,nil,{disabled=page>=math.ceil(#C.trinkets/12)})
   back(nil,function() A:go("collection") end)
+end
+local function enemyEntries()
+  local list={}
+  for ch,c in ipairs(C.chapters) do
+    for _,e in ipairs(c.normal) do list[#list+1]={enemy=e,chapter=ch,kind="battle"} end
+    list[#list+1]={enemy=c.elite,chapter=ch,kind="elite"}
+    list[#list+1]={enemy=c.boss,chapter=ch,kind="boss"}
+  end
+  list[#list+1]={enemy=C.final,chapter=3,kind="boss"}
+  return list
+end
+local function enemyHint(e)
+  return ({lich=T("Summons a skeleton below 55%; drains life.","Przywołuje szkielet poniżej 55%; wysysa życie."),infernal_overlord=T("Fire attacks; burns the hero in phase II.","Ogniste ataki; podpala bohatera w fazie II."),mechanical_titan=T("Alternating armor and attack stances.","Naprzemienne postawy pancerza i ataku."),fatebreaker=T("Three phases; high rolls provoke phase III.","Trzy fazy; wysokie rzuty wzmacniają fazę III.")})[e.id] or (e.trait=="drain" and T("Heals when attacking.","Leczy się podczas ataku.") or e.trait=="burn" and T("Extra attack every 3 turns.","Mocniejszy atak co 3 tury.") or e.trait=="fortify" and T("Extra armor on even turns.","Pancerz w parzystych turach.") or T("Standard counterattack.","Zwykły kontratak."))
+end
+function S.bestiary()
+  local list=enemyEntries();local p=A.data.profile
+  local seen=0;for _,it in ipairs(list) do if p.bestiary[it.enemy.id] then seen=seen+1 end end
+  heading(T("Bestiary","Bestiariusz"),seen.."/"..#list..T(" discovered • base stats before scaling"," odkrytych • statystyki przed skalowaniem"))
+  local page=A.bestiaryPage or 1
+  for slot=1,8 do local item=list[(page-1)*8+slot];if item then
+    local e=item.enemy;local rec=p.bestiary[e.id]
+    local x=48+((slot-1)%2)*600;local y=140+math.floor((slot-1)/2)*120
+    UI.panel(x,y,584,110)
+    if rec then
+      UI.art("assets/enemies/"..e.id..".png",x+8,y+8,78,94,"red")
+      UI.text(name(e).." • "..T("Kills ","Pokonano ")..rec.kills,x+94,y+6,480,"medium","gold")
+      UI.text("HP "..e.hp.."  |  d"..e.die.."  |  "..T("Armor ","Pancerz ")..e.armor.."  |  "..T("Seen ","Spotkano ")..rec.seen,x+94,y+38,480,"tiny","white")
+      UI.text(enemyHint(e),x+94,y+64,480,"small","muted")
+    else
+      UI.text("?",x+8,y+19,78,"title","muted","center")
+      UI.text(T("Undiscovered enemy","Nieodkryty przeciwnik"),x+94,y+17,480,"medium","muted")
+      UI.text(T("Chapter ","Rozdział ")..item.chapter.." • "..nodeLabel(item.kind),x+94,y+58,480,"small","muted")
+    end
+  end end
+  button("‹",48,645,80,48,function() A.bestiaryPage=1 end,nil,{disabled=page==1})
+  UI.text(page.."/2",145,659,90,"small","muted","center")
+  button("›",250,645,80,48,function() A.bestiaryPage=2 end,nil,{disabled=page==2})
+  back(nil,function() A:go("collection") end)
+end
+local function outcomeText(o) return ({won=T("Victory","Zwycięstwo"),lost=T("Defeat","Porażka"),abandoned=T("Abandoned","Porzucono")})[o] end
+function S.history()
+  local list=A.data.profile.history
+  heading(T("Run history","Historia runów"),T("Last 50 completed or abandoned runs • select for details","Ostatnie 50 zakończonych lub porzuconych runów • wybierz szczegóły"))
+  local max=math.max(1,math.ceil(#list/6));local page=math.min(A.historyPage or 1,max)
+  if #list==0 then UI.text(T("Complete a run to see its statistics here.","Ukończ run, aby zobaczyć jego statystyki."),100,260,1080,"heading","muted","center") end
+  for i=1,6 do local index=(page-1)*6+i;local h=list[index];if h then
+    local y=142+(i-1)*77
+    local hover=UI.hit(48,y,1184,70,function() A.historyIndex=index;A:go("historydetail") end,tostring(i),false)
+    UI.panel(48,y,1184,70,hover and "raised" or "panel")
+    UI.text(outcomeText(h.outcome).."  •  "..name(C.find(C.classes,h.class)),62,y+8,410,"medium",h.outcome=="won" and "green" or h.outcome=="lost" and "red" or "muted")
+    UI.text(h.mode.."  |  "..name(Progress.difficulties[h.difficulty] or Progress.difficulties[1]).."  |  Seed "..h.seed,62,y+40,410,"tiny","muted")
+    UI.text(T("Chapter ","Rozdział ")..h.chapter.."  |  "..T("Wins ","Wygrane ")..h.wins.."  |  "..T("Level ","Poziom ")..h.level,502,y+19,680,"body","white")
+  end end
+  button("‹",48,645,80,48,function() A.historyPage=math.max(1,page-1) end,nil,{disabled=page==1})
+  UI.text(page.."/"..max,145,659,90,"small","muted","center")
+  button("›",250,645,80,48,function() A.historyPage=math.min(max,page+1) end,nil,{disabled=page==max})
+  back(nil,function() A:go("collection") end)
+end
+function S.historydetail()
+  local h=A.data.profile.history[A.historyIndex or 1]
+  if not h then return S.history() end
+  heading(outcomeText(h.outcome)..": "..name(C.find(C.classes,h.class)),h.mode.."  |  "..name(Progress.difficulties[h.difficulty]).."  |  Seed "..h.seed)
+  UI.text(T("Rooms ","Pola ")..(h.rooms or 0).."  |  "..T("Battles ","Walki ")..h.wins.."  |  "..T("Turns ","Tury ")..(h.turns or 0).."  |  "..T("Damage ","Obrażenia ")..(h.damage or 0).."  |  "..T("Specials ","Specjalne ")..(h.specials or 0).."  |  G "..(h.gold or 0),48,145,1184,"body","gold")
+  if h.enemy then UI.text(T("Last encounter: ","Ostatnie starcie: ")..enemyName(h.enemy),48,180,1184,"small","muted") end
+  UI.panel(48,222,584,362,"cardpanel");UI.panel(648,222,584,362,"trinket")
+  UI.text(T("Cards","Karty"),64,235,552,"heading","blue")
+  UI.text(T("Trinkets","Trinkiety"),664,235,552,"heading","gold")
+  for i,id in ipairs(h.cards) do local c=C.find(C.cards,id);if c then UI.text(name(c).."  •  "..rarity(c),64,288+(i-1)*42,552,"small",tierColor(c)) end end
+  for i,id in ipairs(h.trinkets) do local t=C.find(C.trinkets,id);if t then UI.text(name(t).."  •  "..trinketRule(t),664,288+(i-1)*52,552,"small",t.cursed and "red" or "gold") end end
+  button(T("Replay seed","Zagraj z tym seedem"),48,645,300,48,function()
+    A.seedText=tostring(h.seed);A.mode=h.mode;A.difficulty=h.difficulty;A.classID=h.class;A:go("classselect")
+  end,"r",{primary=true,font="small"})
+  back(nil,function() A:go("history") end)
 end
 local function dieDraw(sides,value,x,y,rolling,color)
   local skin=Achievements.skin(A.data)
@@ -262,6 +424,10 @@ local function logText(log)
   elseif log.key=="card" then return name(C.find(C.cards,a[1])).." → "..effectText(a[3],a[2])
   elseif log.key=="statusApply" then return enemyName(a[1]).." • "..statusName(a[2]).." "..a[3]
   elseif log.key=="statusHit" then return enemyName(a[1]).." • "..statusName(a[2])..": "..a[3]..T(" damage"," obrażeń")
+  elseif log.key=="bossPhase" then return enemyName(a[1])..T(" enters phase "," przechodzi w fazę ")..a[2]
+  elseif log.key=="summon" then return T("Summoned: ","Przywołano: ")..enemyName(a[1])
+  elseif log.key=="playerBurn" then return T("You burn for ","Podpalenie: ")..a[1].." HP"
+  elseif log.key=="revive" then return T("Phoenix Feather saved you!","Pióro feniksa uratowało Cię!")
   end
   return log.key
 end
@@ -284,6 +450,7 @@ function S.battle(r)
   UI.text(name(class(p)),205,164,190,"medium")
   UI.text(T("Attack: ","Atak: ")..(p.atk+Trinkets.bonus(p,"atk")).."\n"..T("Guard: ","Osłona: ")..math.max(0,p.def+Trinkets.bonus(p,"def")).."\n"..T("Skill: ","Moc: ")..math.max(0,p.power+Trinkets.bonus(p,"power")),205,202,190,"small","muted")
   UI.bar(205,294,178,11,p.hp,p.maxhp,"green")
+  if b.playerBurn then UI.text(T("Burn ","Podpalenie ")..b.playerBurn.amount.."×"..b.playerBurn.turns,205,312,190,"tiny","red") end
   for i,e in ipairs(b.enemies) do
     local ww=#b.enemies==1 and 804 or 394; local x=428+(i-1)*410
     local hover=UI.hit(x,142,ww,200,function() if B.selectTarget(b,i) then save() end end,"f"..i,e.hp<=0 or b.phase~="ready")
@@ -294,11 +461,18 @@ function S.battle(r)
     UI.art("assets/enemies/"..e.id..".png",x+12+shake,150,132,174,"red")
     if i==b.target and progress>.35 and progress<.65 then UI.color("red",.20);love.graphics.rectangle("fill",x,142,ww,200,4,4) end
     UI.text(name(e),x+146,158,ww-158,"medium",e.hp>0 and "white" or "muted")
-    UI.text(T("Incoming: ","Atak: ")..e.intent.."  |  "..T("Armor: ","Pancerz: ")..(e.armor+e.armorBonus),x+146,194,ww-158,"small",e.hp>0 and "red" or "muted")
+    local incoming=e.intent
+    if e.id=="fatebreaker" and e.bossPhase>=3 and b.roll and b.roll.attack>=math.ceil(p.die*.75) then incoming=incoming+4 end
+    UI.text(T("Incoming: ","Atak: ")..incoming.."  |  "..T("Armor: ","Pancerz: ")..(e.armor+e.armorBonus),x+146,194,ww-158,"small",e.hp>0 and "red" or "muted")
     UI.bar(x+146,233,ww-166,14,e.hp,e.maxhp,"red")
     UI.text(e.hp.."/"..e.maxhp.." HP",x+146,254,ww-158,"tiny","muted")
     local traits={drain=T("Heals 2 on damage","Leczy 2 przy trafieniu"),burn=T("Extra damage every 3 turns","Dodatkowe obrażenia co 3 tury"),fortify=T("Extra armor every 2 turns","Dodatkowy pancerz co 2 tury"),fate=T("Extra damage every 2 turns","Dodatkowe obrażenia co 2 tury")}
-    UI.text(e.hp<=0 and T("Defeated","Pokonany") or (traits[e.trait] or T("Select target [F","Wybierz cel [F")..i.."]"),x+146,280,ww-158,"tiny","muted")
+    local trait=traits[e.trait] or T("Select target [F","Wybierz cel [F")..i.."]"
+    if i==1 and (b.kind=="boss" or b.kind=="final") then
+      local hint=({lich=T("Summons at 55% HP","Przywołuje przy 55% PŻ"),infernal_overlord=T("Burns in phase II","Podpala w fazie II"),mechanical_titan=T("Switches stances","Zmienia postawę"),fatebreaker=T("High rolls enrage phase III","Wysokie rzuty wzmacniają fazę III")})[e.id]
+      trait=T("Phase ","Faza ")..e.bossPhase.." • "..(hint or "")
+    end
+    UI.text(e.hp<=0 and T("Defeated","Pokonany") or trait,x+146,280,ww-158,"tiny","muted")
     local active={}
     for _,id in ipairs({"poison","burn","bleed"}) do
       local st=e.status and e.status[id]
@@ -307,7 +481,7 @@ function S.battle(r)
     if #active>0 then UI.text(table.concat(active,"  |  "),x+146,306,ww-158,"tiny",{.79,.65,.95}) end
   end
   local prev=b.phase=="rolled" and b.roll or b.last
-  local info=b.phase=="rolled" and B.plan(p,b.roll) or b.last
+  local info=b.phase=="rolled" and B.plan(p,b.roll,b.enemies[b.roll.target]) or b.last
   local rolling=anim and (anim.kind=="roll" or anim.kind=="roll_attack" or anim.kind=="reroll_attack") and anim.t<.55
   if rolling then info=nil end
   UI.panel(48,357,356,146)
@@ -363,13 +537,13 @@ function S.battle(r)
   local function commit() if R.commit(r,A.data.profile) then refresh() end end
   button(pending and T("Keep & attack [Space]","Zachowaj i atakuj") or T("Roll & attack [Space]","Rzuć i atakuj"),990,548,242,76,function()
     if pending then animate("attack",.65,commit)
-    elseif B.roll(b,p) then
+    elseif R.beginRoll(r) then
       save()
       if b.rerolls>0 then animate("roll",.58) else animate("roll_attack",1.20,commit) end
     end
   end,"space",{primary=true,font="small",disabled=anim~=nil})
   button(T("Reroll [R]","Przerzut [R]").." ("..b.rerolls..")",48,645,195,48,function()
-    if B.reroll(b,p) then save();animate("reroll_attack",1.20,commit) end
+    if R.beginReroll(r) then save();animate("reroll_attack",1.20,commit) end
   end,"r",{disabled=not pending or b.rerolls<1 or anim~=nil,font="small"})
   UI.text(T("Select enemy with mouse or F1 / F2.","Wybierz przeciwnika myszą albo F1 / F2."),263,656,510,"tiny","muted")
   runBack()
@@ -494,7 +668,10 @@ local function eventText(o)
     atk=T("Gain ","Zyskaj ")..n..T(" attack"," ataku"),
     power=T("Gain ","Zyskaj ")..n..T(" special power"," mocy specjalnej"),
     trinket=T("Gain a random trinket (or 18 G if full)","Zyskaj trinkiet (lub 18 G przy pełnych slotach)"),
-    remove=T("Remove one bound trinket (or heal 12 HP)","Usuń trinkiet (lub odnów 12 PŻ)")
+    remove=T("Remove one bound trinket (or heal 12 HP)","Usuń trinkiet (lub odnów 12 PŻ)"),
+    reveal=T("Reveal up to ","Odkryj do ")..n..T(" map nodes"," pól mapy"),
+    card=T("Random card (18 G if full)","Losowa karta (18 G przy pełnych slotach)"),
+    swapcard=T("Swap a random card","Wymień losową kartę")
   }
   return texts[o.kind]
 end
@@ -514,10 +691,12 @@ function S.event(r)
     button(T("Roll d","Rzuć d")..p.die,420,555,440,60,function()
       if R.rollEvent(r,A.data.profile) then save();animate("event",.78) end
     end,"space",{primary=true,disabled=anim~=nil})
+    button(T("Leave without rolling","Odejdź bez rzutu"),48,645,320,48,function() if R.skipEvent(r) then refresh() end end,nil,{disabled=anim~=nil,font="small"})
   else
     dieDraw(p.die,e.roll,602,145,false)
     local message=eventText(e.outcome)
-    if e.trinket then message=T("You received: ","Otrzymano: ")..name(C.find(C.trinkets,e.trinket))
+    if e.card then message=(e.oldCard and name(C.find(C.cards,e.oldCard)).." → " or T("You received: ","Otrzymano: "))..name(C.find(C.cards,e.card))
+    elseif e.trinket then message=T("You received: ","Otrzymano: ")..name(C.find(C.trinkets,e.trinket))
     elseif e.outcome.kind=="remove" then message=T("Choose a trinket to release, or keep them all.","Wybierz trinkiet do usunięcia lub zachowaj wszystkie.") end
     UI.text(message,100,235,1080,"heading","gold","center")
     if e.outcome.kind=="remove" then
@@ -595,7 +774,7 @@ function S.final_gate(r)
   runHeader(r,T("The final gate","Brama finału"),T("All three chapter bosses have fallen.","Wszyscy trzej bossowie rozdziałów zostali pokonani."))
   UI.art("assets/enemies/fatebreaker.png",520,165,240,230,"red")
   UI.text(name(C.final),140,408,1000,"heading","gold","center")
-  button(T("Face the final boss","Zmierz się z finałowym bossem"),390,485,500,66,function() if R.enterFinal(r) then refresh() end end,"return",{primary=true})
+  button(T("Face the final boss","Zmierz się z finałowym bossem"),390,485,500,66,function() if R.enterFinal(r,A.data.profile) then refresh() end end,"return",{primary=true})
   runBack()
 end
 function S.result(r)
@@ -603,6 +782,7 @@ function S.result(r)
   heading(won and T("Campaign complete","Kampania ukończona") or T("Run ended","Koniec rozgrywki"),T("Permanent unlocks have been saved.","Trwałe odblokowania zostały zapisane."))
   UI.text(won and T("The Fatebreaker has fallen.","Łamacz losu został pokonany.") or T("Your journey ends here.","Twoja wyprawa kończy się tutaj."),110,240,1060,"title",won and "gold" or "red","center")
   UI.text(T("Battles won: ","Wygrane walki: ")..r.wins.."   |   "..T("Chapter: ","Rozdział: ")..r.chapter.."   |   "..T("Level: ","Poziom: ")..r.player.level,110,330,1060,"medium","white","center")
+  UI.text("Seed "..r.seed.."  |  "..name(Progress.difficulties[r.difficulty]),110,367,1060,"small","muted","center")
   button(T("Main menu","Menu główne"),420,440,440,65,goMenu,"return",{primary=true})
 end
 local function inventory(r)
@@ -631,7 +811,7 @@ local function inventory(r)
       UI.rect(660,y,500,58,tone,"line")
       UI.art("assets/trinkets/"..t.id..".png",667,y+6,44,46,tone)
       UI.text(name(t)..(t.cursed and T(" • Cursed"," • Klątwa") or ""),720,y+3,430,"small",tone)
-      UI.text(trinketRule(t),720,y+28,430,"tiny","white")
+      UI.text(trinketRule(t)..(t.stat=="revive" and r.player.revived and T(" (used)"," (zużyte)") or ""),720,y+28,430,"tiny","white")
     else UI.text(T("Empty trinket slot","Pusty slot trinkietu"),674,y+18,480,"small","muted") end
   end
   UI.text(T("Trinkets cannot be replaced. Only purification can remove them.","Trinkietów nie można wymieniać. Usunięcie tylko przez oczyszczenie."),112,535,1056,"tiny","muted")

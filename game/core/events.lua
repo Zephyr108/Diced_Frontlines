@@ -1,8 +1,15 @@
 local C=require("game.data.content")
 local U=require("game.core.util")
 local Trinkets=require("game.core.trinkets")
+local Cards=require("game.core.cards")
+local Map=require("game.core.map")
 local E={}
-function E.new() return {id=U.choice(C.events).id} end
+function E.new(r)
+  local chapter=C.chapters[((r and r.chapter or 1)-1)%#C.chapters+1].id
+  local pool={}
+  for _,e in ipairs(C.events) do if not e.chapter or e.chapter==chapter then pool[#pool+1]=e end end
+  return {id=U.choice(pool).id}
+end
 function E.bounds(sides)
   return {{first=1,last=math.floor(sides/3)},{first=math.floor(sides/3)+1,last=math.floor(sides*2/3)},{first=math.floor(sides*2/3)+1,last=sides}}
 end
@@ -14,7 +21,7 @@ function E.roll(r,profile,maxPower)
   if r.screen~="event" or not r.event or r.event.roll then return false end
   local p,e=r.player,r.event
   local def=C.find(C.events,e.id); if not def then return false end
-  e.roll=math.random(p.die); e.band=E.band(p.die,e.roll)
+  e.roll=U.random(p.die); e.band=E.band(p.die,e.roll)
   local outcome=def.outcomes[e.band]; local kind,amount=outcome.kind,outcome.amount
   if kind=="hurt" then amount=math.min(amount,p.hp-1);p.hp=p.hp-amount
   elseif kind=="heal" then amount=U.heal(p,amount)
@@ -26,6 +33,15 @@ function E.roll(r,profile,maxPower)
     local options=Trinkets.available(p,true)
     if #p.trinkets<Trinkets.slots and #options>0 then
       local item=U.choice(options); Trinkets.add(p,item.id);e.trinket=item.id
+    else kind="gold";amount=18;r.gold=r.gold+amount end
+  elseif kind=="reveal" then amount=Map.reveal(r.map,amount)
+  elseif kind=="card" or kind=="swapcard" then
+    local card=Cards.draw(Cards.pool(p),r.chapter)
+    if card and (kind=="swapcard" or #p.cards<Cards.slots) then
+      local slot=kind=="swapcard" and #p.cards>0 and U.random(#p.cards) or nil
+      if slot then e.oldCard=p.cards[slot];p.cards[slot]=card.id
+      else Cards.add(p,card.id) end
+      e.card=card.id
     else kind="gold";amount=18;r.gold=r.gold+amount end
   elseif kind=="remove" then
     if #p.trinkets==0 then kind="heal";amount=U.heal(p,12) end

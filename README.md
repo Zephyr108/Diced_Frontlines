@@ -1,6 +1,6 @@
-# Diced Frontlines 2.0 — prototype 0.4
+# Diced Frontlines 2.0 — prototype 0.5
 
-Original turn-based dark-fantasy roguelike. Version 0.4 adds mystery map nodes, a guaranteed mini-boss, victory loot, level-up choices, cursed trinkets and combat status effects to the v0.3 foundation.
+Original single-die turn-based roguelike in Lua / LÖVE2D. Version 0.5 adds procedural branching maps, 42 cards, 24 trinkets, build synergies, boss phases, 15 events, bestiary, run history, deterministic seeds, unlockable difficulties and more permanent unlocks.
 
 ## Run locally
 
@@ -10,39 +10,46 @@ Install **LÖVE 11.4 or compatible 11.x**. Extract the source archive, then open
 love .
 ```
 
-On Windows, if LÖVE is not on PATH, drag this project folder onto `love.exe`, or run in PowerShell:
+On Windows, drag the project folder or the separately distributed `.love` file onto `love.exe`, or run in PowerShell:
 
 ```powershell
 & "C:\Program Files\LOVE\love.exe" .
 ```
 
-Alternatively open the separately distributed `.love` archive with LÖVE. No external Lua dependencies are required. Executables and Steam integration are not included yet.
+No external Lua dependencies. Steam integration and native executables are not included yet.
 
-## Combat and progression
+## Gameplay
 
-- Every class has a **single immutable attack die**. The max face triggers the class special. Monk now has d100; normal damage is ceil(roll / 10) + attack, and rolling 100 triggers Inner Light. Cards still use the real 1–100 result.
-- Enemy attack intent is visible. Select a target, then roll. Optional defense dice roll automatically, only one equipped. The Fate Relic permits one attack reroll per battle.
-- A turn includes basic dice roll, player strike and surviving enemies' counter animation. Animations are cosmetic; outcomes are saved before animation and cannot be rerolled by quitting.
-- Campaign: three branching seven-node chapters; non-shop/non-boss nodes hide encounters until entered. Each route crosses exactly one mini-boss and one chapter boss; then the Fatebreaker. Endless cycles themes with scaling enemies.
-- Shops contain single cards, one 42 G sealed pack, healing and random gear. A pack presents three distinct unowned cards; select exactly one. Once paid for, the choices are saved. It cannot be reopened for new cards or refunded. Six card slots; when full, replace one card.
-- Card rarities: Common, Uncommon, Rare, Epic, Legendary, Mythic. Rarity governs weight, coverage, effect and price. Higher rarities have fewer unique designs.
-- Trinkets are distinct, passive, bound to the run and have a separate five-slot limit. No selling or replacing. Random offers in shops and selected event rewards; each mini-boss offers a choice of 3 distinct unowned trinkets (20 G if slots are full). Four cursed trinkets trade a strong positive stat for a penalty. Only the Purifying Flame event permits removing one.
-- Map events are randomized. Roll the class die, see which of three bands applies, then accept the outcome. Results are saved and applied exactly once.
-- Achievements unlock cosmetic dice skins. Open Collection -> Achievements & skins. Equip any unlocked skin. No stat/probability changes.
-- Normal and multi-enemy wins give gold/XP and a 25% chance of one optional card. Chapter bosses give one of three Rare-or-higher cards plus full healing. All rewards are saved before choices. Every level earned offers 3 distinct eligible stat upgrades; select one. Cards are not upgraded individually.
-- Poison and burn deal armor-bypassing damage before enemy counters for 3 and 2 enemy phases respectively; bleed deals damage after the next 2 enemy attacks. Reapplying refreshes durations, retaining the greater potency, without accumulating between turns. Lifesteal heals up to the card amount from actual direct damage.
-- Experience, item upgrades and permanent unlocks remain. Passive base guard is capped at 4, special power at 6, with separate trinket bonuses.
+- Eight classes, each with a single immutable attack die. Maximum triggers the class special. Monk d100 normal damage is ceil(roll/10) + attack; cards still use the real 1–100 result.
+- Optional defense die rolls automatically; only one equipped. Attack rerolls from Fate Relic and Broken Hourglass (maximum 2 per battle).
+- Each chapter has 11–12 columns, 25–40 nodes, variable 8–12-node routes and optional forward shortcuts. The single mini-boss and chapter boss are mandatory. Shops are visible, ordinary encounters remain hidden until visited or revealed by the Oracle. Campaign has 3 chapters and the Fatebreaker; Endless repeats biomes with scaling.
+- Shop: single cards, 42 G sealed pack offering 3 distinct cards (choose 1), healing, gear and occasional defense dice/trinkets.
+- 42 card designs in six rarities: 12 Common, 10 Uncommon, 8 Rare, 6 Epic, 4 Legendary, 2 Mythic. Six active card slots, no duplicates or card upgrading. Full inventory requires replacement or skipping a reward.
+- 24 distinct bound trinkets / five slots. Only purification can remove them. Cursed items give a visible trade-off.
+- Poison, burn, bleed, lifesteal; status amplification, guard-to-damage, max-face damage, status/lifesteal trinkets, gold on specials, extra rerolls and one-use Phoenix resurrection. Status damage bypasses armor; refresh retains the greater potency, not indefinite stacking.
+- Gold and XP after victories; 25% chance of one card after normal/multi combat, choose 1/3 trinkets after mini-boss (20 G if full), choose 1/3 Rare+ cards and fully heal after chapter boss. Each level gives one of three stat upgrades.
+- 15 event definitions (9 general, 2 specific to each of three biomes), including Oracle map reveal, gambling, random card swap, purification and free-card outcomes. Events may be declined before rolling.
+- Boss phases: Lich summons a skeleton; Infernal Overlord applies Burn to the hero; Mechanical Titan alternates armor/offense; Fatebreaker has three phases and reacts to high rolls in phase III.
+
+## Meta progression and seeds
+
+- Collection includes paginated card/trinket/skin catalogs, Bestiary (16 enemy types, encounter counts, kills, base stats/traits after discovery) and Run History (last 50 won/lost/abandoned runs, seed, class, gear, chapter, battles, level, damage, turns, special attacks and rooms).
+- Standard is available immediately; win Standard to unlock Veteran, win Veteran to unlock Nightmare. Existing campaign wins unlock Veteran on migration.
+- Unlocks add new loot to **future runs**. Card and trinket unlock conditions are shown in collection. Defense d6 can still unlock during the run after a chapter boss.
+- Seed: enter a numeric/text seed in hero selection or leave empty for a random seed. Maps for each chapter derive independently from the seed. Combat/shop/reward/event RNG state is serialized. Same seed, class, difficulty, starting unlocks, game version and choices reproduce gameplay. Unlocking loot or taking another path can change encounters/loot; the chapter map layouts remain fixed. Replay seed is accessible in history details.
 
 ## Controls
 
 | Key / action | Purpose |
 | --- | --- |
 | Mouse | Click a menu, map node, enemy or button |
-| Tab, arrows | Keyboard focus; Enter activates a focused control |
-| 1–8 | Class selection; 1–7 for map/shop/pack/reward choices where shown |
+| Tab, arrows / Enter | Focus and select controls |
+| Mouse wheel / + / − buttons | Map zoom |
+| ‹ / › map buttons | Horizontal pan |
+| 1–8 | Class / visible map / shop / reward choices |
 | F1 / F2 | Select enemy before rolling |
-| Space | Roll & attack / keep rolled result / leave shop / roll event |
-| R | Reroll attack while awaiting a Fate Relic decision |
+| Space | Roll & attack / keep rolled result / continue |
+| R | Attack reroll (when available) |
 | I | Equipment overview during a run |
 | Esc | Back / save and return to menu; dismiss modals |
 | F11 | Fullscreen |
@@ -50,32 +57,40 @@ Alternatively open the separately distributed `.love` archive with LÖVE. No ext
 ## Files
 
 ```
-main.lua                 LÖVE callbacks, animation timer, screen routing
+main.lua                 LÖVE callbacks, input and animation scheduler
 conf.lua                 App configuration and save identity
-game/core/battle.lua     Single-die battle state machine
-game/core/cards.lua      Card rules, rarity draws, triggers, replacement
-game/core/trinkets.lua   Bound trinket inventory and stat bonuses
-game/core/status.lua     Poison, burn and bleed duration / ticks
-game/core/events.lua     Random roll-driven events
+game/core/rng.lua        Serializable seeded PRNG
+game/core/map.lua        Procedural DAG generation, shortcuts and reveal
+game/core/battle.lua     Single-die combat / boss phases
+game/core/status.lua     Poison, burn and bleed
+game/core/cards.lua      Card rules, rarity and triggers
+game/core/trinkets.lua   Bound items and effects
+game/core/events.lua     Biome-specific roll-driven events
+game/core/progress.lua   Difficulties, unlocks, bestiary, history
 game/core/achievements.lua  Cosmetic achievements and equip rules
-game/core/run.lua        Run progression, shop, packs, rewards and unlocks
-game/core/map.lua        Branching map generation and legal movement
+game/core/run.lua        Run progression, shop, rewards and state transitions
 game/core/codec.lua      Bounded data-only save format
-game/core/save.lua       Save validation, migration and backup recovery
+game/core/save.lua       Validation, migration and backup
 game/data/content.lua    All data definitions
-game/ui/ui.lua           Virtual 1280×720 canvas, reusable UI and assets
+game/ui/ui.lua           Virtual 1280×720 canvas
 game/ui/screens.lua      English/Polish screens
-assets/                  Replaceable graphic paths and bundled fonts
-docs/                    Asset contract, combat balance and development plan
-tests/                   Core, balance simulation and headless UI tests
+assets/                  Replaceable graphic paths, placeholder fallback and fonts
+docs/                    Art contract, combat balance and development plan
+tests/                   Core, seeded simulations and mock UI tests
 ```
 
 ## Artwork workflow
 
-Read [docs/ASSET_GUIDE_PL.md](docs/ASSET_GUIDE_PL.md). The animations work on both placeholders and custom static PNGs. No final sprite animations or textures are bundled. Dice skins provide different cosmetic colors and support individual files for every skin and die. The original project icon is retained. The bundled DejaVu fonts include their copyright/license notice in `assets/fonts/LICENSE.txt`.
+Read [docs/ASSET_GUIDE_PL.md](docs/ASSET_GUIDE_PL.md). Stable IDs and placeholder paths allow custom art to be added later. Existing animations are code-driven movement / dice rotation / pack reveal; final sprite animations, graphics and audio are not provided. The original project icon and DejaVu fonts (with included license) remain.
 
 ## Saves and testing
 
-Version 0.4 uses `progress_v04.df2` and a separate backup. On first launch, settings, unlocks, achievement counters, selected skin and prior campaign/Endless statistics can be imported from 0.3 (or 0.2/0.1). Older active runs cannot continue under the new map/reward rules. Older saves are left untouched. Pending reward, level, status, pack and event choices are saved in v0.4.
+Version 0.5 uses `progress_v05.df2` and backup. On first launch, settings, unlocked classes, selected skin and prior achievement counters migrate from v0.4 (or older). Old active runs cannot continue under the new map and seed rules; old saves remain untouched. Detailed history and bestiary begin collecting from v0.5.
 
-Run `lua tests/core.lua`, `lua tests/ui_smoke.lua` and `lua tests/balance_sim.lua` from the project directory (tested using Lua 5.4). The smoke test uses a mock LÖVE API, not actual graphics. Campaign simulations are heuristic, not human playtesting. Real LÖVE runtime checks, full balancing, final pixel-art textures, sprite animation, audio and Steam packaging remain next steps.
+Run from project directory:
+```sh
+lua tests/core.lua
+lua tests/ui_smoke.lua
+lua tests/balance_sim.lua
+```
+Tested using Lua 5.4, simulated campaigns and mocked graphics API. Real LÖVE rendering, human playtesting, final balancing/artwork and Steam packaging remain next steps.

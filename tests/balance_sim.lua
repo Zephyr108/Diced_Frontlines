@@ -5,27 +5,31 @@ local B=require("game.core.battle")
 local R=require("game.core.run")
 local Map=require("game.core.map")
 local Cards=require("game.core.cards")
-local function run(class,seed)
+local function run(class,seed,difficulty,audit)
   math.randomseed(seed)
   local profile=R.profile(); local entry=C.find(C.classes,class); if entry.unlock then profile.flags[entry.unlock]=true end
-  local r=R.new(class,"campaign",profile)
+  profile.difficulty=3
+  local r=R.new(class,"campaign",profile,seed,difficulty or 1)
   local steps=0; local acquired=false
+  local Save,Codec
+  if audit then Save=require("game.core.save");Codec=require("game.core.codec") end
   while r.screen~="result" and steps<1200 do
     steps=steps+1
     local p=r.player
     if r.screen=="map" then
       local best,bestScore
-      for lane=1,3 do
-        if Map.available(r.map,r.map.row+1,lane) then
-          local n={kind=Map.visible(r.map,r.map.row+1,lane)}
+      for _,opt in ipairs(Map.options(r.map)) do
+          local n={kind=Map.visible(r.map,opt.row,opt.lane)}
           local score=({battle=3,multi=2,elite=4,shop=6,rest=5,event=4,boss=10,unknown=4,treasure=5})[n.kind]+math.random()
           if n.kind=="rest" and p.hp/p.maxhp<.7 then score=score+4 end
           if n.kind=="shop" and r.gold>=25 and p.defDie==0 then score=score+2 end
-          if n.kind=="elite" and p.hp/p.maxhp<.6 then score=score-3 end
-          if not bestScore or score>bestScore then best,bestScore=lane,score end
-        end
+          if opt.row>r.map.row+1 and p.hp<p.maxhp*.6 then score=score+2 end
+          -- Prefer nodes connected to a future shop when low on health or well funded.
+          local node=r.map.rows[opt.row][opt.lane]
+          for _,edge in ipairs(node.next) do if Map.visible(r.map,edge.row,edge.lane)=="shop" then score=score+1.5;break end end
+          if not bestScore or score>bestScore then best,bestScore=opt,score end
       end
-      assert(R.chooseNode(r,r.map.row+1,best,profile))
+      assert(R.chooseNode(r,best.row,best.lane,profile))
     elseif r.screen=="battle" then
       if r.battle.phase=="ready" then
         local best=1;for i,e in ipairs(r.battle.enemies) do if e.hp>0 and (r.battle.enemies[best].hp<=0 or e.hp<r.battle.enemies[best].hp) then best=i end end
@@ -98,12 +102,21 @@ local function run(class,seed)
         if p.defDie>0 then acquired=true end
       end
       assert(R.leaveShop(r))
-    elseif r.screen=="final_gate" then assert(R.enterFinal(r))
+    elseif r.screen=="final_gate" then assert(R.enterFinal(r,profile))
     else error(r.screen) end
+    if audit then
+      local data={version=5,profile=profile,run=r,settings={lang="en",fullscreen=false,skin="default"}}
+      assert(Save.valid(data),"invalid save at "..r.screen)
+      if steps%7==0 then
+        local copy=Codec.decode(Codec.encode(data));assert(copy and Save.valid(copy));r=copy.run;profile=copy.profile
+      end
+    end
   end
+  assert(r.screen=="result","campaign stalled")
+  assert(#profile.history==1,"history must record exactly once")
   return r.outcome=="won",profile.bestChapter,acquired,steps
 end
-local n=250
+local n=200
 for _,c in ipairs(C.classes) do
   local won,ch1,ch2,ch3,def=0,0,0,0,0
   for i=1,n do
@@ -114,3 +127,18 @@ for _,c in ipairs(C.classes) do
   end
   print(string.format("%-12s ch1 %3d%%  ch2 %3d%%  ch3 %3d%%  win %3d%%  def die %3d%%",c.id,math.floor(ch1/n*100+.5),math.floor(ch2/n*100+.5),math.floor(ch3/n*100+.5),math.floor(won/n*100+.5),math.floor(def/n*100+.5)))
 end
+
+for difficulty=2,3 do
+ local won=0
+ for i=1,200 do local w=run("warrior",i*137+17,difficulty);if w then won=won+1 end end
+ print("Warrior difficulty "..difficulty.." wins "..won.."/200")
+end
+
+local audit=0
+for _,c in ipairs(C.classes) do for i=1,5 do
+  local a,b,d,s=run(c.id,9991+i*29,1,true)
+  local aa,bb,dd,ss=run(c.id,9991+i*29,1,false)
+  assert(a==aa and b==bb and d==dd and s==ss,"save/reload changed deterministic run")
+  audit=audit+1
+end end
+print("Save/reload deterministic campaign comparisons: "..audit)

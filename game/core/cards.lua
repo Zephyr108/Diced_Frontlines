@@ -1,4 +1,5 @@
 local C=require("game.data.content")
+local U=require("game.core.util")
 local K={}
 K.slots=6
 K.chances={common=.20,uncommon=.24,rare=.28,epic=.33,legendary=.37,mythic=.40}
@@ -7,6 +8,7 @@ K.weights={{45,28,15,8,3,1},{35,27,19,12,6,1},{25,25,22,17,8,3}}
 -- Every card has an explicit, contiguous set of faces, adapted to the fixed class die.
 -- Small dice activate more frequently; scale potency down to compensate rounding.
 function K.rule(card,sides)
+  if card.effect=="special" then return {first=sides,last=sides,amount=card.amount} end
   local rate=K.chances[card.tier]
   local count=math.max(1,math.floor(sides*rate+.5))
   local first=1
@@ -29,7 +31,7 @@ function K.faces(rule)
 end
 function K.pool(p,minTier)
   local pool={}
-  for _,card in ipairs(C.cards) do if not K.owns(p,card.id) then
+  for _,card in ipairs(C.cards) do if not K.owns(p,card.id) and (not card.unlock or (p.unlocks or {})[card.unlock]) then
     local rank=1;for i,tier in ipairs(K.order) do if card.tier==tier then rank=i;break end end
     if rank>=(minTier or 1) then pool[#pool+1]=card end
   end end
@@ -44,14 +46,15 @@ function K.draw(pool,chapter)
     for j,c in ipairs(pool) do if c.tier==tier then candidates[#candidates+1]=j end end
     if #candidates>0 then buckets[#buckets+1]={indices=candidates,weight=weights[i]};total=total+weights[i] end
   end
-  local n=math.random(total)
+  local n=U.random(total)
   for _,bucket in ipairs(buckets) do
     n=n-bucket.weight
-    if n<=0 then return table.remove(pool,bucket.indices[math.random(#bucket.indices)]) end
+    if n<=0 then return table.remove(pool,bucket.indices[U.random(#bucket.indices)]) end
   end
 end
 function K.add(p,id,replaceIndex)
-  if not C.find(C.cards,id) or K.owns(p,id) then return false end
+  local c=C.find(C.cards,id)
+  if not c or (c.unlock and not (p.unlocks or {})[c.unlock]) or K.owns(p,id) then return false end
   if #p.cards>=K.slots then
     if type(replaceIndex)~="number" or replaceIndex%1~=0 or not p.cards[replaceIndex] then return false end
     p.cards[replaceIndex]=id
@@ -59,7 +62,7 @@ function K.add(p,id,replaceIndex)
   return true
 end
 function K.effects(p,roll)
-  local out={damage=0,pierce=0,guard=0,heal=0,poison=0,burn=0,bleed=0,lifesteal=0,triggered={}}
+  local out={damage=0,pierce=0,guard=0,heal=0,poison=0,burn=0,bleed=0,lifesteal=0,poisonAmp=0,burnAmp=0,bleedAmp=0,guardstrike=0,special=0,triggered={}}
   for _,id in ipairs(p.cards) do
     local card=C.find(C.cards,id)
     if card then

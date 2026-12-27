@@ -107,3 +107,16 @@ niezmienną kość ataku.
 - assets/ui/treasure.png — skrzynia skarbu.
 - Karty i trinkiety mają osobne panele, karty używają niebieskich paneli i ramek rzadkości, trinkiety ciepłych brązowo-złotych paneli.
 - Wszystkie stare ścieżki pozostają obsługiwane. Grafiki statusów jeszcze nie są wymagane; stan prezentowany jest tekstem.
+
+## Zmiany w 0.5
+Nowe karty (assets/cards/<id>.png):
+- viper, coal, barbs, buckler, droplet, focus_mark
+- venom_rune, kindling, serrated, spiked_guard, crimson_seal
+- cobra, hellfire, razor, fate_edge
+- venomstorm, warwall, vampire
+- inferno, bloodmoon, worldbreaker
+
+Nowe trinkiety (assets/trinkets/<id>.png):
+- venom_fang, cinder_core, razor_hook, blood_amulet, phoenix, gambler_coin, hourglass, cursed_mirror, guardian_crest, fate_prism
+
+Nowe skiny: jade, crimson, storm. Ścieżki assets/dice/skins/<skin>/d<liczba>.png; dokładnie te same typy kości jak 0.3. Statusy i fazy bossów mają tekstową informację; docelowe ikony/sprite'y i efekty do ustalenia. W bestiariuszu gra używa tych samych obrazów przeciwników. Stare ścieżki pozostają działające.

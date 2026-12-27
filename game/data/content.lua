@@ -2,13 +2,13 @@ local C = {}
 -- IDs are stable: save files and asset names refer to these, not translated names.
 C.classes = {
   {id="warrior", en="Warrior", pl="Wojownik", hp=46, die=12, atk=4, def=2, skill="Power Strike", skillPL="Potężny cios", desc="Max: +8 damage and +2 guard.", descPL="Maks.: +8 obrażeń i +2 osłony."},
-  {id="mage", en="Mage", pl="Mag", hp=44, die=8, atk=6, def=2, skill="Fireball", skillPL="Kula ognia", desc="Max: +5 damage, ignores armor.", descPL="Maks.: +5 obrażeń, ignoruje pancerz."},
-  {id="rogue", en="Rogue", pl="Łotrzyk", hp=42, die=6, atk=7, def=2, skill="Backstab", skillPL="Cios w plecy", desc="Max: +7 damage, ignores armor.", descPL="Maks.: +7 obrażeń, ignoruje pancerz."},
+  {id="mage", en="Mage", pl="Mag", hp=44, die=8, atk=6, def=2, skill="Fireball", skillPL="Kula ognia", desc="Max: +5 damage, ignores armor, Burn 2.", descPL="Maks.: +5 obr., ignoruje pancerz, podpalenie 2."},
+  {id="rogue", en="Rogue", pl="Łotrzyk", hp=42, die=6, atk=7, def=2, skill="Backstab", skillPL="Cios w plecy", desc="Max: +7 damage, ignores armor, Bleed 2.", descPL="Maks.: +7 obr., ignoruje pancerz, krwawienie 2."},
   {id="barb", en="Barbarian", pl="Barbarzyńca", hp=54, die=20, atk=1, def=1, skill="Rage", skillPL="Furia", desc="Max: +12 damage.", descPL="Maks.: +12 obrażeń."},
   {id="monk", en="Monk", pl="Mnich", hp=45, die=100, atk=5, def=2, skill="Inner Light", skillPL="Wewnętrzne światło", desc="Attack: ceil(roll/10) + ATK. Max: +20 damage, heal 8, +4 guard.", descPL="Atak: wynik/10 w górę + ATK. Maks.: +20 obr., leczy 8, +4 osłony."},
   {id="paladin", en="Paladin", pl="Paladyn", hp=50, die=10, atk=5, def=2, skill="Smite", skillPL="Porażenie", desc="Max: +5 damage and +5 guard.", descPL="Maks.: +5 obrażeń i +5 osłony.", unlock="chapter"},
   {id="ranger", en="Ranger", pl="Łowca", hp=42, die=16, atk=3, def=2, skill="Volley", skillPL="Salwa", desc="Max: +4 damage and splash damage.", descPL="Maks.: +4 obrażenia i trafienie innych wrogów.", unlock="elite"},
-  {id="necromancer", en="Necromancer", pl="Nekromanta", hp=41, die=4, atk=7, def=2, skill="Siphon", skillPL="Wysysanie życia", desc="Max: +4 piercing damage, heal 2.", descPL="Maks.: +4 obrażenia przebijające, leczy 2.", unlock="campaign"}
+  {id="necromancer", en="Necromancer", pl="Nekromanta", hp=41, die=4, atk=7, def=2, skill="Siphon", skillPL="Wysysanie życia", desc="Max: +4 damage, ignores armor, heal 2, Poison 2.", descPL="Maks.: +4 obr., ignoruje pancerz, leczy 2, trucizna 2.", unlock="campaign"}
 }
 C.chapters = {
   {id="crypt", en="The Hollow Crypt", pl="Pusta krypta", normal={
@@ -65,7 +65,28 @@ C.cards={
  {id="harvest",en="Soul Harvest",pl="Żniwa dusz",tier="epic",cost=58,effect="lifesteal",amount=8,band="low"},
  {id="sunblade",en="Sunblade",pl="Ostrze słońca",tier="legendary",cost=78,effect="pierce",amount=10,band="low"},
  {id="aegis",en="Eternal Aegis",pl="Wieczna egida",tier="legendary",cost=82,effect="guard",amount=10,band="high"},
- {id="fate",en="Heart of Fate",pl="Serce losu",tier="mythic",cost=115,effect="pierce",amount=14,band="mid"}
+ {id="fate",en="Heart of Fate",pl="Serce losu",tier="mythic",cost=115,effect="pierce",amount=14,band="mid"},
+ {id="viper",en="Viper Tooth",pl="Ząb żmii",tier="common",cost=19,effect="poison",amount=2,band="mid"},
+ {id="coal",en="Glowing Coal",pl="Rozżarzony węgiel",tier="common",cost=20,effect="burn",amount=2,band="low"},
+ {id="barbs",en="Barbed Wire",pl="Drut kolczasty",tier="common",cost=18,effect="bleed",amount=2,band="high"},
+ {id="buckler",en="Buckler Rune",pl="Runa puklerza",tier="common",cost=20,effect="guardstrike",amount=3,band="high"},
+ {id="droplet",en="Crimson Drop",pl="Krwawa kropla",tier="common",cost=21,effect="lifesteal",amount=2,band="mid"},
+ {id="focus_mark",en="Focus Mark",pl="Znak skupienia",tier="common",cost=19,effect="special",amount=5,band="high"},
+ {id="venom_rune",en="Venom Rune",pl="Runa jadu",tier="uncommon",cost=25,effect="poisonAmp",amount=2,band="low"},
+ {id="kindling",en="Kindling",pl="Rozpałka",tier="uncommon",cost=26,effect="burnAmp",amount=3,band="mid"},
+ {id="serrated",en="Serrated Edge",pl="Ząbkowane ostrze",tier="uncommon",cost=25,effect="bleedAmp",amount=3,band="high"},
+ {id="spiked_guard",en="Spiked Guard",pl="Kolczasta osłona",tier="uncommon",cost=26,effect="guardstrike",amount=5,band="mid"},
+ {id="crimson_seal",en="Crimson Seal",pl="Krwawa pieczęć",tier="uncommon",cost=26,effect="lifesteal",amount=4,band="low"},
+ {id="cobra",en="Cobra Sigil",pl="Pieczęć kobry",tier="rare",cost=35,effect="poison",amount=4,band="high"},
+ {id="hellfire",en="Hellfire",pl="Piekielny ogień",tier="rare",cost=36,effect="burn",amount=4,band="mid"},
+ {id="razor",en="Razor Rune",pl="Runa brzytwy",tier="rare",cost=34,effect="bleed",amount=5,band="low"},
+ {id="fate_edge",en="Fate Edge",pl="Ostrze losu",tier="rare",cost=35,effect="special",amount=10,band="high",unlock="battles10"},
+ {id="venomstorm",en="Venomstorm",pl="Jadowita burza",tier="epic",cost=55,effect="poisonAmp",amount=5,band="mid",unlock="events10"},
+ {id="warwall",en="Wall of Blades",pl="Mur ostrzy",tier="epic",cost=57,effect="guardstrike",amount=9,band="high"},
+ {id="vampire",en="Vampire Pact",pl="Pakt wampira",tier="epic",cost=58,effect="lifesteal",amount=9,band="mid",unlock="chapter2"},
+ {id="inferno",en="Inferno Seal",pl="Pieczęć inferna",tier="legendary",cost=80,effect="burnAmp",amount=9,band="high",unlock="chapter2"},
+ {id="bloodmoon",en="Blood Moon",pl="Krwawy księżyc",tier="legendary",cost=83,effect="bleedAmp",amount=10,band="low",unlock="campaign"},
+ {id="worldbreaker",en="Worldbreaker",pl="Łamacz światów",tier="mythic",cost=115,effect="special",amount=25,band="high",unlock="veteran"}
 }
 C.packs={{id="sealed_pack",en="Sealed card pack",pl="Zapieczętowana paczka",cost=42}}
 C.trinkets={
@@ -82,7 +103,17 @@ C.trinkets={
  {id="cursed_blade",en="Blood Pact",pl="Krwawy pakt",stat="atk",amount=4,curseStat="def",curseAmount=-1,cost=46,cursed=true},
  {id="cursed_shell",en="Hollow Shell",pl="Pusta skorupa",stat="def",amount=3,curseStat="atk",curseAmount=-2,cost=46,cursed=true},
  {id="cursed_heart",en="Devouring Heart",pl="Pożerające serce",stat="maxhp",amount=18,curseStat="xp",curseAmount=-4,cost=48,cursed=true},
- {id="cursed_coin",en="Greedy Idol",pl="Chciwy idol",stat="gold",amount=10,curseStat="atk",curseAmount=-1,cost=40,cursed=true}
+ {id="cursed_coin",en="Greedy Idol",pl="Chciwy idol",stat="gold",amount=10,curseStat="atk",curseAmount=-1,cost=40,cursed=true},
+ {id="venom_fang",en="Venom Fang",pl="Jadowity kieł",stat="poisonBoost",amount=2,cost=43},
+ {id="cinder_core",en="Cinder Core",pl="Rdzeń żaru",stat="burnBoost",amount=2,cost=43},
+ {id="razor_hook",en="Razor Hook",pl="Hak ostrzy",stat="bleedBoost",amount=2,cost=43},
+ {id="blood_amulet",en="Blood Amulet",pl="Krwawy amulet",stat="lifestealBoost",amount=3,cost=45},
+ {id="phoenix",en="Phoenix Feather",pl="Pióro feniksa",stat="revive",amount=1,cost=65,unlock="chapter2"},
+ {id="gambler_coin",en="Gambling Coin",pl="Moneta hazardzisty",stat="critGold",amount=3,cost=39},
+ {id="hourglass",en="Broken Hourglass",pl="Pęknięta klepsydra",stat="reroll",amount=1,cost=50,unlock="packs3"},
+ {id="cursed_mirror",en="Cursed Mirror",pl="Przeklęte lustro",stat="power",amount=6,cost=49,cursed=true,curseStat="maxhp",curseAmount=-10},
+ {id="guardian_crest",en="Guardian Crest",pl="Herb strażnika",stat="guardStrike",amount=3,cost=46},
+ {id="fate_prism",en="Fate Prism",pl="Pryzmat losu",stat="specialGuard",amount=4,cost=50,unlock="campaign"}
 }
 C.events={
  {id="altar",en="Forsaken altar",pl="Opuszczony ołtarz",desc="A forgotten altar demands a throw of fate.",descPL="Zapomniany ołtarz żąda rzutu losu.",
@@ -96,7 +127,16 @@ C.events={
  {id="purifier",en="Purifying flame",pl="Oczyszczający płomień",desc="The flame may release a bound trinket.",descPL="Płomień może uwolnić Cię od związanego trinketu.",
   outcomes={{kind="hurt",amount=5},{kind="heal",amount=10},{kind="remove",amount=1}}},
  {id="cache",en="Lost caravan",pl="Zaginiona karawana",desc="The abandoned cargo may hold treasure.",descPL="Porzucony ładunek może kryć skarb.",
-  outcomes={{kind="losegold",amount=5},{kind="gold",amount=18},{kind="gold",amount=32}}}
+  outcomes={{kind="losegold",amount=5},{kind="gold",amount=18},{kind="gold",amount=32}}},
+ {id="oracle",en="Oracle",pl="Wyrocznia",desc="A blind seer offers to reveal the road.",descPL="Ślepa wyrocznia oferuje poznanie drogi.",outcomes={{kind="losegold",amount=6},{kind="reveal",amount=2},{kind="reveal",amount=5}}},
+ {id="gambler",en="Fate Gambler",pl="Hazardzista",desc="Risk gold on a single class die.",descPL="Zaryzykuj złoto w jednym rzucie.",outcomes={{kind="losegold",amount=15},{kind="gold",amount=8},{kind="gold",amount=35}}},
+ {id="mirror",en="Magic Mirror",pl="Magiczne lustro",desc="A random card may change permanently.",descPL="Losowa karta może się trwale zmienić.",outcomes={{kind="hurt",amount=5},{kind="swapcard",amount=1},{kind="swapcard",amount=1}}},
+ {id="crypt_statue",en="Silent Statue",pl="Milczący posąg",desc="The crypt guards a forgotten offering.",descPL="Krypta strzeże zapomnianej ofiary.",chapter="crypt",outcomes={{kind="hurt",amount=6},{kind="heal",amount=12},{kind="card",amount=1}}},
+ {id="crypt_merchant",en="Grave Peddler",pl="Grobowy handlarz",desc="Risk a small payment for a card.",descPL="Zaryzykuj drobną zapłatę za kartę.",chapter="crypt",outcomes={{kind="losegold",amount=7},{kind="gold",amount=10},{kind="card",amount=1}}},
+ {id="inferno_forge",en="Ashen Smith",pl="Popielny kowal",desc="The furnace demands a trial.",descPL="Piec wymaga próby.",chapter="inferno",outcomes={{kind="hurt",amount=9},{kind="power",amount=1},{kind="atk",amount=2}}},
+ {id="lava_bridge",en="Ember Bridge",pl="Most żaru",desc="Cross the burning chasm.",descPL="Przejdź przez płonącą przepaść.",chapter="inferno",outcomes={{kind="hurt",amount=10},{kind="reveal",amount=2},{kind="gold",amount=32}}},
+ {id="forge_machine",en="Ancient Engine",pl="Starożytna maszyna",desc="The engine responds to chance.",descPL="Maszyna odpowiada na los.",chapter="forge",outcomes={{kind="losegold",amount=12},{kind="heal",amount=18},{kind="trinket",amount=1}}},
+ {id="forge_cache",en="Iron Cache",pl="Żelazna skrytka",desc="A locked cache holds unknown resources.",descPL="Zamknięta skrytka kryje zasoby.",chapter="forge",outcomes={{kind="hurt",amount=8},{kind="gold",amount=18},{kind="card",amount=1}}}
 }
 C.skins={
  {id="default",en="Classic",pl="Klasyczna",color={.89,.72,.42}},
@@ -104,7 +144,11 @@ C.skins={
  {id="ivory",en="Ivory",pl="Kość słoniowa",color={.95,.94,.85},metric="bestChapter",goal=1,desc="Defeat a chapter boss",descPL="Pokonaj bossa rozdziału"},
  {id="violet",en="Violet",pl="Fiolet",color={.76,.49,.95},metric="packs",goal=5,desc="Open 5 card packs",descPL="Otwórz 5 paczek kart"},
  {id="obsidian",en="Obsidian",pl="Obsydian",color={.48,.65,.82},metric="wins",goal=1,desc="Win the campaign",descPL="Ukończ kampanię"},
- {id="aurora",en="Aurora",pl="Zorza",color={.42,.94,.76},metric="bestEndless",goal=5,desc="Clear Endless chapter 5",descPL="Pokonaj rozdział 5 w Endless"}
+ {id="aurora",en="Aurora",pl="Zorza",color={.42,.94,.76},metric="bestEndless",goal=5,desc="Clear Endless chapter 5",descPL="Pokonaj rozdział 5 w Endless"},
+ {id="jade",en="Jade",pl="Jadeit",color={.32,.82,.43},metric="events",goal=10,desc="Complete 10 events",descPL="Ukończ 10 wydarzeń"},
+ {id="crimson",en="Crimson",pl="Szkarłat",color={.93,.31,.38},metric="battles",goal=50,desc="Win 50 battles",descPL="Wygraj 50 walk"},
+ {id="storm",en="Storm",pl="Burza",color={.45,.75,.98},metric="veteranWins",goal=1,desc="Win Veteran campaign",descPL="Wygraj kampanię Weteran"}
+
 }
 function C.find(list,id)
   for _,v in ipairs(list) do if v.id==id then return v end end
