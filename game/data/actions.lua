@@ -31,7 +31,7 @@ A.classes={
  f("smite","Smite","Porażenie",1,0),f("bulwark","Bulwark","Bastion",.55,4),f("judgement","Judgement","Sąd",1.38,-3)},
  skills={f("seal","Seal of Light","Pieczęć światła",.9,3,2,2,{interrupt=true,weakness=1}),f("consecrate","Consecrate","Konsekracja",1.05,2,3,3,{heal=5,splash=4})},
  learn={f("sanctuary","Sanctuary","Sanktuarium",.7,8,2,2,{heal=2}),f("divine","Divine Wrath","Boski gniew",1.4,-1,3,3,{pierce=4}),f("atonement","Atonement","Pokuta",1,2,2,2,{lifesteal=5})}},
- ranger={passive={"Mark: repeated attacks against a marked foe gain +3 piercing damage; low rolls gain +1 energy and +1 guard.","Znamię: kolejny atak na oznaczony cel +3 przebicia; niski rzut +1 energii i +1 osłony."},color={.48,.78,.42},basic={
+ ranger={passive={"Mark: repeated attacks against a marked foe gain +4 piercing damage; low rolls gain +1 energy and +1 guard.","Znamię: kolejny atak na oznaczony cel +4 przebicia; niski rzut +1 energii i +1 osłony."},color={.48,.78,.42},basic={
  f("shot","Quick Shot","Szybki strzał",1,0),f("cover","Take Cover","Kryjówka",.63,3),f("aim","Aimed Shot","Celny strzał",1.30,-2,0,0,{pierce=2})},
  skills={f("pin","Pinning Shot","Strzał wiążący",.92,2,2,2,{interrupt=true,weakness=1}),f("rain","Arrow Rain","Deszcz strzał",1.10,0,3,3,{splash=7,bleed=2})},
  learn={f("frost_arrow","Frost Arrow","Lodowa strzała",1,2,2,2,{freeze=1}),f("sniper","Sniper","Snajper",1.45,-2,3,3,{pierce=5}),f("poison_arrow","Poison Arrow","Zatruta strzała",1,1,2,2,{poison=3})}},
@@ -40,8 +40,28 @@ A.classes={
  skills={f("bonebind","Bone Bind","Więzy kości",.9,2,2,2,{interrupt=true,freeze=1}),f("raise","Raise Servant","Wskrześ sługę",.9,1,3,3,{summon=3})},
  learn={f("plague","Plague","Zaraza",1,1,2,2,{poison=3}),f("soulrend","Soul Rend","Rozdarcie duszy",1.45,-2,3,3,{pierce=4}),f("deathward","Death Ward","Pieczęć śmierci",.7,7,2,2,{lifesteal=4})}}
 }
--- Fix basic action construction without unnecessary costs.
-A.classes.warrior.basic[3].cost=0;A.classes.warrior.basic[3].cd=0
+-- Basic actions have distinct tactical roles, not just different damage multipliers.
+-- High defense rolls grant a class-specific Perfect Guard reaction once per enemy phase.
+A.reactions={
+ warrior={"Riposte","Riposta","Extra counter damage when blocking.","Dodatkowe obrażenia kontry po bloku."},
+ mage={"Mana Barrier","Bariera many","Adds 3 guard before first attack; +1 energy.","Dodaje 3 osłony przed pierwszym atakiem; +1 energii."},
+ rogue={"Perfect Dodge","Perfekcyjny unik","Avoids direct damage from the first damaging enemy attack.","Unika bezpośrednich obrażeń pierwszego groźnego ataku."},
+ barb={"Retaliation","Odwrotna furia","Counter for 4 damage and gain 1 rage.","Kontra za 4 obrażenia i +1 furii."},
+ monk={"Flow","Przepływ","Heal 3 HP and gain 1 focus.","Leczy 3 PŻ i daje 1 skupienia."},
+ paladin={"Divine Guard","Boska obrona","Adds 3 guard and heals 2 HP.","Dodaje 3 osłony i leczy 2 PŻ."},
+ ranger={"Evasive Shot","Strzał z uniku","Reduce first incoming attack by 50%, counter for 2.","Zmniejsza pierwszy atak o 50%, kontra za 2."},
+ necromancer={"Bone Aegis","Egida kości","Gain 1 soul and heal 2 HP.","Daje 1 duszę i leczy 2 PŻ."}
+}
+for _,d in pairs(A.classes) do
+ d.basic[1].family="attack";d.basic[1].mult=1.10
+ d.basic[2].family="defend";d.basic[2].mult=.42;d.basic[2].guard=d.basic[2].guard+2
+ d.basic[3].family="break";d.basic[3].mult=0.94;d.basic[3].guard=math.min(-1,d.basic[3].guard)
+ for _,list in ipairs({d.skills,d.learn}) do
+   for _,a in ipairs(list) do a.family=(a.guard>=6 and "defend" or "skill") end
+ end
+end
+A.classes.ranger.basic[1].mult=1.18
+function A.family(a) return a and a.family or "attack" end
 function A.list(p)
  local d=A.classes[p.class];local out={}
  for _,a in ipairs(d.basic) do out[#out+1]=a end

@@ -28,7 +28,7 @@ function R.new(classID,mode,profile,seed,difficulty)
   local p={class=c.id,hp=c.hp,maxhp=c.hp,die=c.die,defDie=0,atk=c.atk,def=c.def,power=0,reroll=0,level=1,xp=0,goldBonus=0,items={},cards={},trinkets={},unlocks=U.copy(profile.flags),revived=false,skills={}}
   profile.runs=profile.runs+1
   local n=RNG.seed(seed)
-  local r={version=6,mode=mode,chapter=1,screen="map",gold=20,wins=0,player=p,seed=n,rng=n,difficulty=difficulty,rooms=0,turns=0,specials=0,damage=0}
+  local r={version=7,mode=mode,chapter=1,screen="map",gold=20,wins=0,player=p,seed=n,rng=n,difficulty=difficulty,rooms=0,turns=0,specials=0,damage=0}
   r.map=R.chapterMap(r.seed,r.chapter)
   return r
 end
@@ -167,9 +167,9 @@ function R.reroll(r,profile)
 end
 function R.beginRoll(r) return r.screen=="battle" and Battle.roll(r.battle,r.player) end
 function R.beginReroll(r) return r.screen=="battle" and Battle.reroll(r.battle,r.player) end
-function R.commit(r,profile)
+function R.commit(r,profile,capture)
   if r.screen~="battle" then return false end
-  local result=Battle.commit(r.battle,r.player)
+  local result,replay=Battle.commit(r.battle,r.player,capture)
   if not result then return false end
   Progress.discover(profile,r.battle)
   r.turns=r.turns+1;r.damage=r.damage+(r.battle.last.damage or 0)
@@ -191,7 +191,7 @@ function R.commit(r,profile)
     Progress.normalize(profile)
     R.prepareReward(r,kind,gold,xp,levels)
   end
-  return true
+  return true,replay
 end
 R.levelUpgrades={
   {id="strength",en="Strength",pl="Siła",desc="+2 attack",descPL="+2 ataku",stat="atk",amount=2},

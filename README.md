@@ -1,6 +1,6 @@
-# Diced Frontlines 2.0 — prototype 0.6
+# Diced Frontlines 2.0 — prototype 0.7
 
-Original single-die turn-based roguelike in Lua / LÖVE2D. Version 0.6 rebuilds tactical combat with action-before-roll decisions, class-specific passives and skills, energy/cooldowns, telegraphed intents, status effects, arena animation and automatic victory rewards. Procedural maps, 42 cards, 24 trinkets, events, bestiary, seeded runs and difficulty unlocks remain.
+Original single-die turn-based roguelike in Lua / LÖVE2D. Version 0.7 turns combat into sequential dice duels: every enemy has its own fixed die, visible intent, actual roll, unique maximum-face special and stagger bar. Class-specific Perfect Guard reactions, action diversity, support enemies, elite/boss cards and enrage reward tactical choices. The action-before-roll class system, statuses, arena animations and automatic victory rewards from v0.6 remain. Procedural maps, 42 cards, 24 trinkets, events, bestiary, seeded runs and difficulty unlocks remain.
 
 ## Run locally
 
@@ -21,7 +21,7 @@ No external Lua dependencies. Steam integration and native executables are not i
 ## Gameplay
 
 - Eight classes, each with a single immutable attack die. Maximum triggers the class special. Monk d100 normal damage is ceil(roll/10) + attack; cards still use the real 1–100 result.
-- Choose one hero-specific action and a target before rolling. Three free actions generate one energy; two starting skills spend energy and have cooldowns. Learn one new skill at levels 3 and 5. Low results interact with each class passive. Optional defense die rolls automatically. Rerolls come from relics, Ward of Ash, Mana Shield or Inner Harmony (maximum 2 total per fight).
+- Choose one hero-specific action and a target before rolling. Free actions generate energy; two starting skills spend energy and have cooldowns. Learn one new skill at levels 3 and 5. Low results interact with each class passive. Optional defense die rolls automatically. Rerolls come from relics, Ward of Ash, Mana Shield or Inner Harmony (maximum 2 total per fight).
 - Each chapter has 11–12 columns, 25–40 nodes, variable 8–12-node routes and optional forward shortcuts. The single mini-boss and chapter boss are mandatory. Shops are visible, ordinary encounters remain hidden until visited or revealed by the Oracle. Campaign has 3 chapters and the Fatebreaker; Endless repeats biomes with scaling.
 - Shop: single cards, 42 G sealed pack offering 3 distinct cards (choose 1), healing, gear and occasional defense dice/trinkets.
 - 42 card designs in six rarities: 12 Common, 10 Uncommon, 8 Rare, 6 Epic, 4 Legendary, 2 Mythic. Six active card slots, no duplicates or card upgrading. Full inventory requires replacement or skipping a reward.
@@ -29,7 +29,8 @@ No external Lua dependencies. Steam integration and native executables are not i
 - Poison, burn, bleed, lifesteal, Stun, Weakness (−30% outgoing damage), Vulnerability (+30% incoming direct damage), Freeze (−50% outgoing damage); status amplification, guard-to-damage, max-face damage, status/lifesteal trinkets, gold on specials, extra rerolls and one-use Phoenix resurrection. Status damage bypasses armor; refresh retains the greater potency, not indefinite stacking.
 - Gold and XP after victories; 25% chance of one card after normal/multi combat, choose 1/3 trinkets after mini-boss (20 G if full), choose 1/3 Rare+ cards and fully heal after chapter boss. Each level gives one of three stat upgrades.
 - 15 event definitions (9 general, 2 specific to each of three biomes), including Oracle map reveal, gambling, random card swap, purification and free-card outcomes. Events may be declined before rolling.
-- Enemy intent shows exact pre-block damage, armor, healing or a charge with its future heavy damage. Interrupt skills cancel charge/heavy attacks; unused guard expires. Multi encounters contain two or three foes. Boss phases: Lich summons a skeleton and heals; Infernal Overlord burns the hero; Mechanical Titan alternates armor/offense; Fatebreaker has three phases and high-pressure specials in phase III. Bosses resist repeated hard control.
+- Enemy intent shows the possible pre-block damage range, defense, healing, support or charging action. Living enemies roll one at a time after the hero; a defeated, broken, stunned or interrupted foe cannot roll. Enemy dice remain fixed across chapters and difficulties; damage strength scales separately. Maximum faces trigger individual specials, minimum faces weaken the base action. Elites and bosses use six separate roll-triggered enemy card designs.
+- Each foe has a 100-point Stagger meter. Breaking a foe cancels its next action and exposes it to the next direct hero hit (+25% damage, ignores armor). Break actions also pierce half the target's armor. Changing action family earns +1 damage and +7 stagger; three successive changes earn one energy. High defense rolls trigger the class-specific Perfect Guard reaction. Enemies can protect, heal and buff allies; selected foes enrage from turn 5. Interrupt skills cancel charge/heavy attacks; unused guard expires. Multi encounters contain two or three foes. Boss phases: Lich summons a skeleton and heals; Infernal Overlord burns the hero; Mechanical Titan alternates armor/offense; Fatebreaker has three phases and high-pressure specials in phase III. Bosses resist repeated hard control.
 - Victory gold and XP appear on the arena. Only real choices open an arena overlay; otherwise the map opens automatically. Combat speed can be set to ×1, ×1.5 or ×2. Sound effects are optional.
 
 ## Meta progression and seeds
@@ -64,7 +65,8 @@ main.lua                 LÖVE callbacks, input and animation scheduler
 conf.lua                 App configuration and save identity
 game/core/rng.lua        Serializable seeded PRNG
 game/core/map.lua        Procedural DAG generation, shortcuts and reveal
-game/core/battle.lua     Single-die combat / boss phases
+game/core/battle.lua     Single-die combat / stagger / boss phases
+game/core/replay.lua     Sequential presentation timeline
 game/core/status.lua     Damage-over-time and control effects
 game/core/sfx.lua        Optional combat sound effects
 game/core/cards.lua      Card rules, rarity and triggers
@@ -76,7 +78,8 @@ game/core/run.lua        Run progression, shop, rewards and state transitions
 game/core/codec.lua      Bounded data-only save format
 game/core/save.lua       Validation, migration and backup
 game/data/content.lua    Persistent data definitions
-game/data/actions.lua    Class actions, passives, learned skills
+game/data/actions.lua    Class actions, passives, Perfect Guard, learned skills
+game/data/enemy_combat.lua  Enemy dice, specials and cards
 game/ui/ui.lua           Virtual 1280×720 canvas
 game/ui/screens.lua      English/Polish screens
 assets/                  Replaceable graphic paths, placeholder fallback and fonts
@@ -90,7 +93,7 @@ Read [docs/ASSET_GUIDE_PL.md](docs/ASSET_GUIDE_PL.md). Stable IDs and placeholde
 
 ## Saves and testing
 
-Version 0.6 uses `progress_v06.df2` and backup. On first launch, settings, unlocked classes, selected skin, achievements, recorded history and bestiary migrate from v0.5 (or older). Old active runs cannot continue under the new combat rules; old saves remain untouched.
+Version 0.7 uses `progress_v07.df2` and backup. On first launch, settings, unlocked classes, selected skin, achievements, recorded history and bestiary migrate from v0.6 (or older). Old active runs cannot continue under the new combat rules; old saves remain untouched.
 
 Run from project directory:
 ```sh
@@ -98,6 +101,8 @@ lua tests/core.lua
 lua tests/ui_smoke.lua
 lua tests/combat_v06.lua
 lua tests/main_v06.lua
+lua tests/combat_v07.lua
+lua tests/main_v07.lua
 lua tests/balance_sim.lua
 ```
-Tested using Lua 5.4, simulated campaigns and mocked graphics API. Real LÖVE rendering, human playtesting, final balancing/artwork and Steam packaging remain next steps.
+See [COMBAT_V07_PL.md](docs/COMBAT_V07_PL.md) and [TEST_REPORT_V07_PL.md](docs/TEST_REPORT_V07_PL.md). Tested using Lua 5.4, simulated campaigns and mocked graphics API. Real LÖVE rendering, human playtesting, final balancing/artwork and Steam packaging remain next steps.

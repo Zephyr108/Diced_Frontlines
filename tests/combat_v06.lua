@@ -40,8 +40,9 @@ for _,c in ipairs(C.classes) do
 end
 local r,profile=fresh("warrior");local b,p=r.battle,r.player;local e=b.enemies[1]
 e.hp=999;e.maxhp=999;e.intentKind="attack";e.intent=20
-S.apply(e,"weakness",1);check(B.intent(e)==14)
-S.apply(e,"freeze",1);check(B.intent(e)==7)
+local base=B.enemyPlan(e,math.ceil(e.die/2)).damage
+S.apply(e,"weakness",1);check(B.intent(e)==math.floor(base*.7))
+S.apply(e,"freeze",1);check(B.intent(e)==math.floor(math.floor(base*.7)*.5))
 S.apply(e,"stun",1);check(B.intent(e)==0)
 S.finishAction(e);check(not e.status.stun and not e.status.freeze and e.status.weakness)
 S.finishAction(e);check(not e.status.weakness)
@@ -49,7 +50,7 @@ local plain=B.plan(p,{attack=6,defense=0,target=1,action="slash"},e,b)
 S.apply(e,"vulnerability",1);check(B.plan(p,{attack=6,defense=0,target=1,action="slash"},e,b).damage==math.floor(plain.damage*1.3+.5))
 check(B.selectAction(b,p,"brace"));check(B.roll(b,p))
 local copy=Codec.decode(Codec.encode(r))
-local data={version=6,profile=profile,run=copy,settings={lang="en",fullscreen=false,skin="default",speed=1.5,sound=true}}
+local data={version=7,profile=profile,run=copy,settings={lang="en",fullscreen=false,skin="default",speed=1.5,sound=true}}
 check(Save.valid(data));check(copy.battle.roll.action=="brace")
 check(B.commit(b,p)=="next");check(b.guard==0,"block expires")
 local m,s=fresh("monk");m.battle.energy=6
@@ -68,7 +69,7 @@ for i=1,100 do local x=R.new("warrior","campaign",R.profile(),i);R.startBattle(x
 check(triples>10 and triples<50)
 -- Previous version profile migrates, active run discarded.
 local mem={};love={filesystem={read=function(k)return mem[k] end,write=function(k,v)mem[k]=v;return true end}}
-local old={version=5,profile=profile,settings={lang="pl",fullscreen=false,skin="default"},run={version=5}}
-mem["progress_v05.df2"]=Codec.encode(old);local bytes=mem["progress_v05.df2"]
-local migrated=Save.load();check(migrated.version==6 and not migrated.run and migrated.settings.lang=="pl" and migrated.settings.speed==1 and migrated.settings.sound);check(Save.write(migrated) and mem["progress_v05.df2"]==bytes)
+local old={version=6,profile=profile,settings={lang="pl",fullscreen=false,skin="default",speed=1.5,sound=false},run={version=6}}
+mem["progress_v06.df2"]=Codec.encode(old);local bytes=mem["progress_v06.df2"]
+local migrated=Save.load();check(migrated.version==7 and not migrated.run and migrated.settings.lang=="pl" and migrated.settings.speed==1.5 and migrated.settings.sound==false);check(Save.write(migrated) and mem["progress_v06.df2"]==bytes)
 print("Combat-specific checks: "..n.."; 3-enemy encounters: "..triples.."/100")

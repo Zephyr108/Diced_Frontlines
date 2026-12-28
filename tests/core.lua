@@ -150,7 +150,7 @@ for chapter=1,3 do
 end
 check(camp.screen=="final_gate" and profile.flags.chapter)
 check(R.enterFinal(camp,profile));finishBattle(camp,profile);finishReward(camp);check(camp.outcome=="won" and profile.flags.campaign and profile.wins==1)
-local data={version=6,profile=profile,settings={lang="en",fullscreen=false,skin="default",speed=1,sound=true},run=monk}
+local data={version=7,profile=profile,settings={lang="en",fullscreen=false,skin="default",speed=1,sound=true},run=monk}
 check(Achievements.equip(data,"ivory") and Achievements.skin(data).id=="ivory")
 check(Achievements.equip(data,"obsidian"))
 check(not Achievements.equip(data,"aurora"))
@@ -160,13 +160,13 @@ local mem={}
 love={filesystem={read=function(path)return mem[path] end,write=function(path,bytes)mem[path]=bytes;return true end}}
 local Save=require("game.core.save")
 mem["progress_v02.df2"]=Codec.encode({version=2,profile=profile,settings={lang="pl",fullscreen=true},run={version=2}})
-local migrated=Save.load();check(migrated.version==6 and not migrated.run and migrated.settings.lang=="pl")
+local migrated=Save.load();check(migrated.version==7 and not migrated.run and migrated.settings.lang=="pl")
 -- Open pack save roundtrip and rollback.
 shop.screen="shop";shop.shop={offers={{kind="pack",id="sealed_pack"}},sold={}};check(R.buy(shop,1,nil,profile))
 data.run=shop;check(Save.write(data));local loaded=Save.load()
 check(loaded.run.screen=="pack" and loaded.run.pack.choices[1]==shop.pack.choices[1] and loaded.settings.skin=="violet")
 local oldGold=shop.gold;shop.gold=555;check(Save.write(data));check(Save.load().run.gold==555)
-mem["progress_v06.df2"]="bad";check(Save.load().run.gold==oldGold and mem["progress_v02.df2"]~=nil)
+mem["progress_v07.df2"]="bad";check(Save.load().run.gold==oldGold and mem["progress_v02.df2"]~=nil)
 -- Verify effects, curses, full-slot rewards, fixed choices and exact-once state.
 local e={hp=30,status={}}
 Status.apply(e,"poison",3);check(Status.tick(e,"poison")==3 and e.hp==27)
@@ -195,7 +195,7 @@ for _,id in ipairs(test.reward.choices) do local t=C.find(C.cards,id).tier;check
 data.run=test;check(Save.write(data));local rr=Save.load().run
 check(rr.reward.choices[1]==chosen and rr.reward.levels==2)
 check(not R.reward(rr));check(R.pickReward(rr,1));check(not R.pickReward(rr,1));check(rr.reward.stage=="level")
-check(#rr.reward.levelOptions==3 and Save.write({version=6,profile=profile,settings=data.settings,run=rr}))
+check(#rr.reward.levelOptions==3 and Save.write({version=7,profile=profile,settings=data.settings,run=rr}))
 local levelCopy=Save.load().run;check(levelCopy.reward.levelOptions[1]==rr.reward.levelOptions[1])
 check(R.pickLevel(rr,1) and rr.reward.levels==1);check(R.pickLevel(rr,1) and rr.reward.stage=="done")
 check(not R.pickLevel(rr,1));check(R.reward(rr) and rr.chapter==2 and rr.player.hp==rr.player.maxhp)
@@ -209,8 +209,8 @@ check(dropCount>440 and dropCount<560,"25% drop")
 -- v0.3 migration preserves counters and selected skin, not the old active run.
 local old03={version=3,profile=R.profile(),settings={lang="pl",fullscreen=true,skin="ember"},run={version=3}}
 old03.profile.specials=11;old03.profile.packs=7;mem["progress_v03.df2"]=Codec.encode(old03)
-mem["progress_v06.df2"]=nil;mem["progress_v06.backup.df2"]=nil
-local m03=Save.load();check(m03.version==6 and not m03.run and m03.profile.specials==11 and m03.profile.packs==7 and m03.settings.skin=="ember")
+mem["progress_v07.df2"]=nil;mem["progress_v07.backup.df2"]=nil
+local m03=Save.load();check(m03.version==7 and not m03.run and m03.profile.specials==11 and m03.profile.packs==7 and m03.settings.skin=="ember")
 local oldBytes=mem["progress_v03.df2"]
 local statusRun=R.new("warrior","campaign",profile);R.startBattle(statusRun,"battle")
 Status.apply(statusRun.battle.enemies[1],"poison",4)
@@ -262,7 +262,7 @@ local final=B.new(r5,"final");final.enemies[1].hp=math.floor(final.enemies[1].ma
 final.phase="rolled";final.roll={attack=1,defense=0,target=1}
 check(B.commit(final,pl)=="next" and final.enemies[1].bossPhase==3)
 r5.chapter=2;pl.hp=pl.maxhp;pl.def=0
-local infernal=B.new(r5,"boss");infernal.enemies[1].hp=math.floor(infernal.enemies[1].maxhp*.5);infernal.enemies[1].intent=5;infernal.enemies[1].intentKind="special"
+local infernal=B.new(r5,"boss");infernal.enemies[1].hp=math.floor(infernal.enemies[1].maxhp*.5);infernal.enemies[1].intent=20;infernal.enemies[1].intentKind="special"
 infernal.phase="rolled";infernal.roll={attack=1,defense=0,target=1}
 check(B.commit(infernal,pl)=="next" and infernal.enemies[1].bossPhase==2 and infernal.playerBurn.turns==1)
 r5.chapter=3;pl.hp=pl.maxhp;pl.def=999
@@ -283,7 +283,7 @@ for seed=1,350 do
  visit(1,3,1,0);check(routes>0 and max>min)
 end
 local legacy={version=4,profile={version=1,flags={chapter=true},runs=8,wins=1,battles=52,bestChapter=3,bestEndless=2,specials=15,packs=5,events=12},settings={lang="en",fullscreen=false,skin="ember"},run={version=4}}
-mem["progress_v06.df2"]=nil;mem["progress_v06.backup.df2"]=nil;mem["progress_v04.df2"]=Codec.encode(legacy)
-local migrated05=Save.load();check(migrated05.version==6 and not migrated05.run and migrated05.profile.difficulty==2 and migrated05.profile.flags.battles10 and migrated05.profile.flags.events10 and migrated05.settings.skin=="ember")
+mem["progress_v07.df2"]=nil;mem["progress_v07.backup.df2"]=nil;mem["progress_v04.df2"]=Codec.encode(legacy)
+local migrated05=Save.load();check(migrated05.version==7 and not migrated05.run and migrated05.profile.difficulty==2 and migrated05.profile.flags.battles10 and migrated05.profile.flags.events10 and migrated05.settings.skin=="ember")
 print("Normal card drops: "..dropCount.."/2000")
 print("Core checks passed: "..tests.."; defense offers "..defenseCount.."/"..n)

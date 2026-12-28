@@ -99,3 +99,13 @@ Nie kopiujemy konkretnych postaci, poziomów ani zasobów z innych gier. Inspira
 - Arena, animacje kości i ataku, efekty trafień i specjalne, SFX, kontrola tempa i log.
 - Zamiast osobnego ekranu nagród: toast i automatyczna mapa; wybory na arenie.
 - Następne: playtest na Windows/macOS, właściwy pixel art, sprite-sheety i oprawa dźwiękowa, dopracowanie interfejsu po obserwacji gracza, finalny balans i przygotowanie dystrybucji.
+
+## 0.7 — Dice Duel / Stagger (wdrożone)
+- [x] 16 stałych, niepowtarzających się typów kości przeciwników, własne maksymalne efekty i słabe minimalne rzuty.
+- [x] Zapowiedzi zakresów akcji, kolejno widoczne rzuty i akcje przeciwników.
+- [x] Stagger u wszystkich wrogów, przełamanie pancerza, osłabienie po przełamaniu.
+- [x] Perfect Guard i klasowe reakcje, premie za zróżnicowanie akcji.
+- [x] 6 kart przeciwników, współpraca wrogów, narastająca furia wybranych typów.
+- [x] Bestiariusz, podpowiedzi, animacja poszczególnych akcji, migracja metaprogresji, symulacje.
+- [ ] Ręczne playtesty w LÖVE, ocena tempa i odczucia faktycznych decyzji; korekty ryzyka, progresji i rozrzutu balansu klas.
+- [ ] Finalna grafika, klatki animacji, rozszerzenie efektów dźwiękowych i przygotowanie dystrybucji.

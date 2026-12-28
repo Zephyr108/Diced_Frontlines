@@ -133,3 +133,9 @@ Wszystkie sprite'y z przezroczystym tłem; zalecane 128×128 lub 192×192 px, je
 - assets/audio/hit.wav — dźwięk trafienia
 - assets/audio/block.wav — dźwięk bloku
 Dźwięki z oryginalnie wygenerowanej paczki SFX, przycięte i z krótkim wygaszeniem. Brak muzyki; można ją dodać później.
+
+## Zmiany w 0.7 — rzuty przeciwników i reakcje obronne
+- assets/characters/<id>_defend.png — opcjonalna poza gardy.
+- assets/enemies/<id>_special.png, <id>_defend.png, <id>_heal.png, <id>_buff.png, <id>_charge.png — opcjonalne pozy przeciwnika.
+- assets/dice/enemies/d<liczba>.png — osobne grafiki kości wrogów (d4, d6, d8, d9, d10, d11, d12, d13, d14, d15, d16, d17, d18, d20, d24, d100; dokładna lista w enemy_combat.lua). Brak grafiki powoduje użycie bazowej kości lub placeholdera. Skin bohatera nie wpływa na kości przeciwników.
+Wszystkie wcześniejsze ścieżki i fallbacki nadal obowiązują. Wyświetlanie animacji odbywa się w kolejności: rzut bohatera, jego akcja, następnie kolejno rzut i akcja każdego żywego przeciwnika.

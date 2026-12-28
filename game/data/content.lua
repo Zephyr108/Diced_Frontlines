@@ -6,8 +6,8 @@ C.classes = {
   {id="rogue", en="Rogue", pl="Łotrzyk", hp=42, die=6, atk=7, def=2, skill="Backstab", skillPL="Cios w plecy", desc="Max: +7 damage, ignores armor, Bleed 2.", descPL="Maks.: +7 obr., ignoruje pancerz, krwawienie 2."},
   {id="barb", en="Barbarian", pl="Barbarzyńca", hp=54, die=20, atk=1, def=1, skill="Rage", skillPL="Furia", desc="Max: +12 damage.", descPL="Maks.: +12 obrażeń."},
   {id="monk", en="Monk", pl="Mnich", hp=45, die=100, atk=5, def=2, skill="Inner Light", skillPL="Wewnętrzne światło", desc="Attack: ceil(roll/10) + ATK. Max: +20 damage, heal 8, +4 guard.", descPL="Atak: wynik/10 w górę + ATK. Maks.: +20 obr., leczy 8, +4 osłony."},
-  {id="paladin", en="Paladin", pl="Paladyn", hp=50, die=10, atk=5, def=2, skill="Smite", skillPL="Porażenie", desc="Max: +5 damage and +5 guard.", descPL="Maks.: +5 obrażeń i +5 osłony.", unlock="chapter"},
-  {id="ranger", en="Ranger", pl="Łowca", hp=42, die=16, atk=3, def=2, skill="Volley", skillPL="Salwa", desc="Max: +4 damage and splash damage.", descPL="Maks.: +4 obrażenia i trafienie innych wrogów.", unlock="elite"},
+  {id="paladin", en="Paladin", pl="Paladyn", hp=52, die=10, atk=6, def=2, skill="Smite", skillPL="Porażenie", desc="Max: +5 damage and +5 guard.", descPL="Maks.: +5 obrażeń i +5 osłony.", unlock="chapter"},
+  {id="ranger", en="Ranger", pl="Łowca", hp=46, die=16, atk=4, def=2, skill="Volley", skillPL="Salwa", desc="Max: +4 damage and splash damage.", descPL="Maks.: +4 obrażenia i trafienie innych wrogów.", unlock="elite"},
   {id="necromancer", en="Necromancer", pl="Nekromanta", hp=41, die=4, atk=7, def=2, skill="Siphon", skillPL="Wysysanie życia", desc="Max: +4 damage, ignores armor, heal 2, Poison 2.", descPL="Maks.: +4 obr., ignoruje pancerz, leczy 2, trucizna 2.", unlock="campaign"}
 }
 C.chapters = {
@@ -31,6 +31,11 @@ C.chapters = {
    boss={id="mechanical_titan",en="Mechanical Titan",pl="Mechaniczny tytan",hp=100,die=16,armor=3,trait="fortify"}}
 }
 C.final = {id="fatebreaker",en="The Fatebreaker",pl="Łamacz losu",hp=125,die=18,armor=3,trait="fate"}
+-- Fixed faces, even as enemy force and HP scale with chapter/difficulty.
+local EC=require("game.data.enemy_combat")
+local function setDie(e) e.force=e.die;e.die=EC.types[e.id].die end
+for _,ch in ipairs(C.chapters) do for _,e in ipairs(ch.normal) do setDie(e) end;setDie(ch.elite);setDie(ch.boss) end
+setDie(C.final)
 C.items = {
  {id="sword",en="Tempered Blade",pl="Hartowane ostrze",desc="+2 attack",descPL="+2 ataku",cost=24,stat="atk",amount=2},
  {id="shield",en="Iron Bulwark",pl="Żelazna tarcza",desc="+1 passive guard (cap 4)",descPL="+1 stałej osłony (maks. 4)",cost=23,stat="def",amount=1},

@@ -3,6 +3,7 @@ local UI=require("game.ui.ui")
 local Screens=require("game.ui.screens")
 local R=require("game.core.run")
 local SFX=require("game.core.sfx")
+local Replay=require("game.core.replay")
 local Game={screen="menu",classID="warrior",mode="campaign"}
 function Game:save()
   self.saveError=not Save.write(self.data)
@@ -36,11 +37,17 @@ function love.update(dt)
   local a=Game.anim;local speed=Game.data.settings.speed or 1
   if a then
     a.t=a.t+dt*speed
-    if a.kind=="combat" then
-      if a.t>=.22 and not a.hitSound then a.hitSound=true;SFX.play("hit",Game.data.settings) end
-      if a.t>=.49 and not a.blockSound then
-        a.blockSound=true;local b=Game.data.run.battle
-        for _,h in ipairs(b.last.incoming or {}) do if h.blocked>0 then SFX.play("block",Game.data.settings);break end end
+    if a.kind=="combat" and a.replay then
+      local stage,index,t=Replay.current(a)
+      if index~=a.stageIndex then
+        a.stageIndex=index;a.hitSound=false;a.blockSound=false
+        if stage.event and stage.event.roll then SFX.play("dice",Game.data.settings) end
+      end
+      if stage.kind=="player" and t>=.20 and not a.hitSound then a.hitSound=true;SFX.play("hit",Game.data.settings)
+      elseif stage.event and stage.event.roll and t>=.46 and not a.hitSound then
+        a.hitSound=true
+        if (stage.event.blocked or 0)>0 then SFX.play("block",Game.data.settings)
+        elseif (stage.event.damage or 0)>0 then SFX.play("hit",Game.data.settings) end
       end
     end
     if a.t>=a.duration then Game.anim=nil;UI.buttons={};if a.after then a.after() end end

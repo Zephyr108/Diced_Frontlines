@@ -18,7 +18,7 @@ local B=require("game.core.battle")
 local Actions=require("game.data.actions")
 local C=require("game.data.content")
 UI.init()
-local a={data={version=6,profile=R.profile(),settings={lang="en",fullscreen=false,skin="default",speed=1,sound=true}},screen="menu",classID="warrior",mode="campaign",save=function() end,go=function(self,s) self.screen=s end,fullscreen=noop,
+local a={data={version=7,profile=R.profile(),settings={lang="en",fullscreen=false,skin="default",speed=1,sound=true}},screen="menu",classID="warrior",mode="campaign",save=function() end,go=function(self,s) self.screen=s end,fullscreen=noop,
 animate=function(self,kind,duration,after) self.anim={kind=kind,t=0,duration=duration,after=after} end}
 local checks=0
 local function draw(screen)

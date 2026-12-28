@@ -6,6 +6,7 @@ local Trinkets=require("game.core.trinkets")
 local Progress=require("game.core.progress")
 local A=require("game.data.actions")
 local Status=require("game.core.status")
+local EC=require("game.data.enemy_combat")
 local S={}
 local function validProfile(data)
   if type(data)~="table" or type(data.profile)~="table" or type(data.profile.flags)~="table" or data.profile.version~=1 or type(data.settings)~="table" then return false end
@@ -14,7 +15,7 @@ local function validProfile(data)
   return type(data.settings.fullscreen)=="boolean"
 end
 local function valid(data)
-  if not validProfile(data) or data.version~=6 then return false end
+  if not validProfile(data) or data.version~=7 then return false end
   for _,k in ipairs({"specials","packs","events","veteranWins","nightmareWins","difficulty"}) do if type(data.profile[k])~="number" then return false end end
   local profile=data.profile
   if type(profile.history)~="table" or #profile.history>50 or type(profile.bestiary)~="table" or profile.difficulty<1 or profile.difficulty>3 or profile.difficulty%1~=0 then return false end
@@ -23,7 +24,7 @@ local function valid(data)
   if not C.find(C.skins,data.settings.skin) or not ({[1]=true,[1.5]=true,[2]=true})[data.settings.speed] or type(data.settings.sound)~="boolean" then return false end
   local r=data.run
   if r then
-    if type(r)~="table" or r.version~=6 or type(r.player)~="table" or type(r.map)~="table" or type(r.map.rows)~="table" or type(r.map.path)~="table" or type(r.map.row)~="number" or type(r.map.lane)~="number" then return false end
+    if type(r)~="table" or r.version~=7 or type(r.player)~="table" or type(r.map)~="table" or type(r.map.rows)~="table" or type(r.map.path)~="table" or type(r.map.row)~="number" or type(r.map.lane)~="number" then return false end
     local depth=#r.map.rows
     if (depth~=11 and depth~=12) or r.map.row<0 or r.map.row>depth or r.map.row%1~=0 or r.map.lane<1 or r.map.lane>5 or r.map.lane%1~=0 or type(r.map.route)~="table" then return false end
     for row=1,depth do
@@ -55,12 +56,14 @@ local function valid(data)
     if not screens[r.screen] then return false end
     if r.screen=="battle" then
       local b=r.battle
-      if type(b)~="table" or type(b.enemies)~="table" or #b.enemies<1 or #b.enemies>3 or type(b.energy)~="number" or b.energy<0 or b.energy>A.energyMax or type(b.rerollUses)~="number" or type(b.rerolls)~="number" or b.rerolls<0 or b.rerollUses<0 or b.rerollUses+b.rerolls>2 or type(b.rerollGrant)~="boolean" or type(b.cooldowns)~="table" or type(b.state)~="table" or type(b.log)~="table" or (b.phase~="ready" and b.phase~="rolled") then return false end
+      if type(b)~="table" or type(b.enemies)~="table" or #b.enemies<1 or #b.enemies>3 or type(b.energy)~="number" or b.energy<0 or b.energy>A.energyMax or type(b.rerollUses)~="number" or type(b.rerolls)~="number" or b.rerolls<0 or b.rerollUses<0 or b.rerollUses+b.rerolls>2 or type(b.rerollGrant)~="boolean" or type(b.momentum)~="number" or b.momentum<0 or b.momentum>2 or type(b.cooldowns)~="table" or type(b.state)~="table" or type(b.log)~="table" or (b.phase~="ready" and b.phase~="rolled") then return false end
       if b.selected and not A.find(p,b.selected) then return false end
       for id,n in pairs(b.cooldowns) do if not A.find(p,id) or type(n)~="number" or n<0 or n>4 then return false end end
       for _,k in ipairs({"combo","rage","focus","souls","servant"}) do if type(b.state[k])~="number" or b.state[k]<0 or b.state[k]>4 then return false end end
       for _,e in ipairs(b.enemies) do
-        if type(e)~="table" or type(e.status)~="table" or not ({attack=true,heavy=true,charge=true,guard=true,heal=true,special=true,wait=true})[e.intentKind] or type(e.intent)~="number" or type(e.intentAmount)~="number" then return false end
+        if type(e)~="table" or type(e.status)~="table" or not ({attack=true,heavy=true,charge=true,guard=true,heal=true,special=true,wait=true,buff=true})[e.intentKind] or type(e.intent)~="number" or type(e.intentAmount)~="number" then return false end
+        if not EC.types[e.id] or e.die~=EC.types[e.id].die or type(e.force)~="number" or e.force<1 or type(e.stagger)~="number" or e.stagger<0 or e.stagger>=100 or type(e.cards)~="table" then return false end
+        for _,id in ipairs(e.cards) do if not EC.cards[id] then return false end end
         for id,st in pairs(e.status) do
           local max=Status.duration[id]
           if not max or type(st)~="table" or type(st.amount)~="number" or st.amount<1 or type(st.turns)~="number" or st.turns<1 or st.turns>max then return false end
@@ -119,25 +122,25 @@ local function read(path)
   local ok,good=pcall(valid,d);if ok and good then return d,bytes end
 end
 function S.load()
-  local data=read("progress_v06.df2") or read("progress_v06.backup.df2")
+  local data=read("progress_v07.df2") or read("progress_v07.backup.df2")
   if data then return data end
   -- New combat/equipment rules invalidate active 0.1–0.3 runs; preserve permanent progress.
-  for _,path in ipairs({"progress_v05.df2","progress_v05.backup.df2","progress_v04.df2","progress_v04.backup.df2","progress_v03.df2","progress_v03.backup.df2","progress_v02.df2","progress_v02.backup.df2","progress.df2","progress.backup.df2"}) do
+  for _,path in ipairs({"progress_v06.df2","progress_v06.backup.df2","progress_v05.df2","progress_v05.backup.df2","progress_v04.df2","progress_v04.backup.df2","progress_v03.df2","progress_v03.backup.df2","progress_v02.df2","progress_v02.backup.df2","progress.df2","progress.backup.df2"}) do
     local old=Codec.decode(love.filesystem.read(path))
-    if type(old)=="table" and (old.version==1 or old.version==2 or old.version==3 or old.version==4 or old.version==5) and validProfile(old) then
+    if type(old)=="table" and (old.version==1 or old.version==2 or old.version==3 or old.version==4 or old.version==5 or old.version==6) and validProfile(old) then
       old.profile.specials=old.profile.specials or 0;old.profile.packs=old.profile.packs or 0;old.profile.events=old.profile.events or 0
       if not C.find(C.skins,old.settings.skin) then old.settings.skin="default" end
-      Progress.normalize(old.profile);old.settings.speed=1;old.settings.sound=true
-      return {version=6,profile=old.profile,settings=old.settings}
+      Progress.normalize(old.profile);old.settings.speed=({[1]=true,[1.5]=true,[2]=true})[old.settings.speed] and old.settings.speed or 1;if type(old.settings.sound)~="boolean" then old.settings.sound=true end
+      return {version=7,profile=old.profile,settings=old.settings}
     end
   end
-  return {version=6,profile=R.profile(),settings={lang="en",fullscreen=false,skin="default",speed=1,sound=true}}
+  return {version=7,profile=R.profile(),settings={lang="en",fullscreen=false,skin="default",speed=1,sound=true}}
 end
 function S.write(data)
   local ok,encoded=pcall(Codec.encode,data)
   local validOK,good=pcall(valid,data);if not ok or not validOK or not good then return false end
-  local _,old=read("progress_v06.df2")
-  if old and not love.filesystem.write("progress_v06.backup.df2",old) then return false end
-  return love.filesystem.write("progress_v06.df2",encoded)==true
+  local _,old=read("progress_v07.df2")
+  if old and not love.filesystem.write("progress_v07.backup.df2",old) then return false end
+  return love.filesystem.write("progress_v07.df2",encoded)==true
 end
 return S

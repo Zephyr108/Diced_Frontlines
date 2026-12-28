@@ -6,12 +6,12 @@ local Actions=require("game.data.actions")
 local R=require("game.core.run")
 local Map=require("game.core.map")
 local Cards=require("game.core.cards")
-local function run(class,seed,difficulty,audit)
+local function run(class,seed,difficulty,audit,spam)
   math.randomseed(seed)
   local profile=R.profile(); local entry=C.find(C.classes,class); if entry.unlock then profile.flags[entry.unlock]=true end
   profile.difficulty=3
   local r=R.new(class,"campaign",profile,seed,difficulty or 1)
-  local steps=0; local acquired=false
+  local steps=0; local acquired=false;local families={attack=0,defend=0,["break"]=0,skill=0}
   local Save,Codec
   if audit then Save=require("game.core.save");Codec=require("game.core.codec") end
   while r.screen~="result" and steps<1200 do
@@ -33,18 +33,28 @@ local function run(class,seed,difficulty,audit)
       assert(R.chooseNode(r,best.row,best.lane,profile))
     elseif r.screen=="battle" then
       if r.battle.phase=="ready" then
-        local best=1;for i,e in ipairs(r.battle.enemies) do if e.hp>0 and (r.battle.enemies[best].hp<=0 or e.hp<r.battle.enemies[best].hp) then best=i end end
+        local best,bscore=1,-math.huge
+        for i,e in ipairs(r.battle.enemies) do if e.hp>0 then
+           local v=-e.hp+((e.intentKind=="heal" or e.intentKind=="buff") and 7 or 0)+(e.intentKind=="heavy" and 8 or 0)+(e.exposed and 7 or 0)
+           if v>bscore then best,bscore=i,v end
+        end end
         B.selectTarget(r.battle,best)
         local b=r.battle;local enemy=b.enemies[best];local incoming=0
         for _,e in ipairs(b.enemies) do if e.hp>0 then incoming=incoming+B.intent(e) end end
         local chosen,score
         for _,a in ipairs(Actions.list(p)) do if B.canAction(b,p,a.id) then
           local avg=math.ceil(p.die/2);local plan=B.plan(p,{attack=avg,defense=math.floor((p.defDie+1)/2),target=best,action=a.id},enemy,b)
-          local kill=plan.damage+plan.pierce-enemy.armor-enemy.armorBonus>=enemy.hp
-          local v=math.min(enemy.hp,plan.damage+plan.pierce-enemy.armor-enemy.armorBonus)+math.min(incoming,plan.guard)*1.25+math.min(p.maxhp-p.hp,plan.heal+plan.lifesteal)*1.25
+          local dealt=B.damageAgainst(plan,enemy);local kill=dealt>=enemy.hp
+          local v=math.min(enemy.hp,dealt)+math.min(incoming,plan.guard)*1.25+math.min(p.maxhp-p.hp,plan.heal+plan.lifesteal)*1.25
           v=v+(a.interrupt and (enemy.intentKind=="charge" or enemy.intentKind=="heavy") and 12 or 0)+(a.stun and B.intent(enemy)*.8 or 0)+(a.freeze and B.intent(enemy)*.45 or 0)+(a.poison or 0)+(a.burn or 0)+(a.bleed or 0)+(a.splash or 0)*(#b.enemies-1)*.7+(kill and 4 or 0)-a.cost*1.1
+          v=v+(not kill and (plan.stagger or 0)*.10 or 0)
+          if not kill and enemy.stagger+plan.stagger>=100 then v=v+B.intent(enemy)*.8+3 end
+          if plan.variety then v=v+1.5+(plan.momentum==3 and 1.5 or 0) end
+          if a.family=="defend" and incoming>3 then v=v+1.1 end
           if not score or v>score then score=v;chosen=a.id end
         end end
+        if spam then chosen=Actions.list(p)[1].id end
+        local family=Actions.find(p,chosen).family;families[family]=families[family]+1
         assert(B.selectAction(b,p,chosen));assert(R.roll(r,profile))
       else
         if r.battle.rerolls>0 and r.battle.roll.attack<(p.die+1)/2 then assert(R.reroll(r,profile))
@@ -118,7 +128,7 @@ local function run(class,seed,difficulty,audit)
     elseif r.screen=="final_gate" then assert(R.enterFinal(r,profile))
     else error(r.screen) end
     if audit then
-      local data={version=6,profile=profile,run=r,settings={lang="en",fullscreen=false,skin="default",speed=1,sound=true}}
+      local data={version=7,profile=profile,run=r,settings={lang="en",fullscreen=false,skin="default",speed=1,sound=true}}
       assert(Save.valid(data),"invalid save at "..r.screen)
       if steps%7==0 then
         local copy=Codec.decode(Codec.encode(data));assert(copy and Save.valid(copy));r=copy.run;profile=copy.profile
@@ -127,7 +137,7 @@ local function run(class,seed,difficulty,audit)
   end
   assert(r.screen=="result","campaign stalled")
   assert(#profile.history==1,"history must record exactly once")
-  return r.outcome=="won",profile.bestChapter,acquired,steps
+  return r.outcome=="won",profile.bestChapter,acquired,steps,families
 end
 local n=200
 for _,c in ipairs(C.classes) do
@@ -155,3 +165,15 @@ for _,c in ipairs(C.classes) do for i=1,5 do
   audit=audit+1
 end end
 print("Save/reload deterministic campaign comparisons: "..audit)
+
+-- Matched-seed comparison, identical non-combat policy, only action choices differ.
+local tactical,spam=0,0
+local families={attack=0,defend=0,["break"]=0,skill=0}
+for i=1,100 do
+ local w,_,_,_,f=run("warrior",90001+i*31,1,false,false)
+ if w then tactical=tactical+1 end
+ for k,n in pairs(f) do families[k]=families[k]+n end
+ local z=run("warrior",90001+i*31,1,false,true);if z then spam=spam+1 end
+end
+print("Matched Warrior seeds: tactical "..tactical.."/100; basic attack only "..spam.."/100")
+print("Tactical action choices: attack "..families.attack.."; defend "..families.defend.."; break "..families["break"].."; skill "..families.skill)
