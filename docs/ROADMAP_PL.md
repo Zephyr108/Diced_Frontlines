@@ -109,3 +109,12 @@ Nie kopiujemy konkretnych postaci, poziomów ani zasobów z innych gier. Inspira
 - [x] Bestiariusz, podpowiedzi, animacja poszczególnych akcji, migracja metaprogresji, symulacje.
 - [ ] Ręczne playtesty w LÖVE, ocena tempa i odczucia faktycznych decyzji; korekty ryzyka, progresji i rozrzutu balansu klas.
 - [ ] Finalna grafika, klatki animacji, rozszerzenie efektów dźwiękowych i przygotowanie dystrybucji.
+
+## 0.8 — Visual Overhaul
+- Pełny pierwszy komplet autorskiej oprawy w stylu dark fantasy pixel art.
+- 8 bohaterów, 16 typów wrogów, alternatywne fazy, pozy i arkusze 4×6.
+- 4 areny, trzy mapy, menu, 15 wydarzeń i kupiec; parallax i cząsteczki.
+- 42 karty, 24 trinkiety, 16 bazowych typów kości, 9 skinów, ikony stanów.
+- Przebudowa HUD, interfejsu sklepu, wydarzeń i paczek; animowane odsłanianie.
+- Brak zmian zasad v0.7; zachowanie aktywnego runa oraz save schema 7.
+- Następne: ręczny playtest w silniku, feedback od gracza, finalne sprite-sheety i oprawa dźwiękowa.

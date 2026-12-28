@@ -139,3 +139,6 @@ Dźwięki z oryginalnie wygenerowanej paczki SFX, przycięte i z krótkim wygasz
 - assets/enemies/<id>_special.png, <id>_defend.png, <id>_heal.png, <id>_buff.png, <id>_charge.png — opcjonalne pozy przeciwnika.
 - assets/dice/enemies/d<liczba>.png — osobne grafiki kości wrogów (d4, d6, d8, d9, d10, d11, d12, d13, d14, d15, d16, d17, d18, d20, d24, d100; dokładna lista w enemy_combat.lua). Brak grafiki powoduje użycie bazowej kości lub placeholdera. Skin bohatera nie wpływa na kości przeciwników.
 Wszystkie wcześniejsze ścieżki i fallbacki nadal obowiązują. Wyświetlanie animacji odbywa się w kolejności: rzut bohatera, jego akcja, następnie kolejno rzut i akcja każdego żywego przeciwnika.
+
+## Zmiany w 0.8
+Pełny zestaw grafik startowych, w tym 192×192 sprite'y, portrety, sprite-sheety, fazy bossów, tła, ikony, kości i ich skiny, wydarzenia i sklep. Najnowsza specyfikacja zastępuje wcześniejsze wskazówki rozdzielczości — zobacz [ART_V08_PL.md](ART_V08_PL.md).

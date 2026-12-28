@@ -34,7 +34,12 @@ function Game:animate(kind,duration,after)
   return true
 end
 function love.update(dt)
+  Game.visualTime=(Game.visualTime or 0)+dt
   local a=Game.anim;local speed=Game.data.settings.speed or 1
+  if a and a.pause and a.pause>0 then
+    a.pause=math.max(0,a.pause-dt*speed)
+    return
+  end
   if a then
     a.t=a.t+dt*speed
     if a.kind=="combat" and a.replay then
@@ -43,11 +48,11 @@ function love.update(dt)
         a.stageIndex=index;a.hitSound=false;a.blockSound=false
         if stage.event and stage.event.roll then SFX.play("dice",Game.data.settings) end
       end
-      if stage.kind=="player" and t>=.20 and not a.hitSound then a.hitSound=true;SFX.play("hit",Game.data.settings)
+      if stage.kind=="player" and t>=.20 and not a.hitSound then a.hitSound=true;a.pause=.020;SFX.play("hit",Game.data.settings)
       elseif stage.event and stage.event.roll and t>=.46 and not a.hitSound then
         a.hitSound=true
         if (stage.event.blocked or 0)>0 then SFX.play("block",Game.data.settings)
-        elseif (stage.event.damage or 0)>0 then SFX.play("hit",Game.data.settings) end
+        elseif (stage.event.damage or 0)>0 then a.pause=.024;SFX.play("hit",Game.data.settings) end
       end
     end
     if a.t>=a.duration then Game.anim=nil;UI.buttons={};if a.after then a.after() end end

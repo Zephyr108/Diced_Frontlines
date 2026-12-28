@@ -1,6 +1,6 @@
-# Diced Frontlines 2.0 — prototype 0.7
+# Diced Frontlines 2.0 — Visual Overhaul 0.8
 
-Original single-die turn-based roguelike in Lua / LÖVE2D. Version 0.7 turns combat into sequential dice duels: every enemy has its own fixed die, visible intent, actual roll, unique maximum-face special and stagger bar. Class-specific Perfect Guard reactions, action diversity, support enemies, elite/boss cards and enrage reward tactical choices. The action-before-roll class system, statuses, arena animations and automatic victory rewards from v0.6 remain. Procedural maps, 42 cards, 24 trinkets, events, bestiary, seeded runs and difficulty unlocks remain.
+Original single-die turn-based roguelike in Lua / LÖVE2D. Version 0.8 is a complete first-pass visual overhaul: original project-specific dark fantasy artwork, 192×192 sprites with pose-based four-frame animation rows, distinct bosses and phase variants, four illustrated arenas, thematic maps, textured dice and nine skin materials, 42 illustrated cards, 24 relics, merchant and event artwork, a dark fantasy HUD and improved effects. Combat and progression rules are unchanged from v0.7. Version 0.7 turns combat into sequential dice duels: every enemy has its own fixed die, visible intent, actual roll, unique maximum-face special and stagger bar. Class-specific Perfect Guard reactions, action diversity, support enemies, elite/boss cards and enrage reward tactical choices. The action-before-roll class system, statuses, arena animations and automatic victory rewards from v0.6 remain. Procedural maps, 42 cards, 24 trinkets, events, bestiary, seeded runs and difficulty unlocks remain.
 
 ## Run locally
 
@@ -80,20 +80,23 @@ game/core/save.lua       Validation, migration and backup
 game/data/content.lua    Persistent data definitions
 game/data/actions.lua    Class actions, passives, Perfect Guard, learned skills
 game/data/enemy_combat.lua  Enemy dice, specials and cards
-game/ui/ui.lua           Virtual 1280×720 canvas
+game/ui/ui.lua           Virtual 1280×720 canvas / dark fantasy interface
+game/ui/visual.lua       Artwork, sprite sheets, parallax, effects and rarity frames
 game/ui/screens.lua      English/Polish screens
-assets/                  Replaceable graphic paths, placeholder fallback and fonts
+assets/                  Complete starter art pack and replaceable texture paths
+art_sources/             Original generated atlases (source ZIP only)
+tools/build_art.py       Optional offline conversion of atlases into game assets
 docs/                    Art contract, combat balance and development plan
 tests/                   Core, seeded simulations and mock UI tests
 ```
 
 ## Artwork workflow
 
-Read [docs/ASSET_GUIDE_PL.md](docs/ASSET_GUIDE_PL.md). Stable IDs and placeholder paths allow custom art to be added later. Existing animations are code-driven movement, dice rotation, class-specific effects, attack/hurt pose fallback and pack reveal. Three original basic SFX are included; detailed sprite sheets and final artwork are not provided. The original project icon and DejaVu fonts (with included license) remain.
+Read [docs/ART_V08_PL.md](docs/ART_V08_PL.md) and [docs/ASSET_GUIDE_PL.md](docs/ASSET_GUIDE_PL.md). Sprite cells are exactly 192×192 px. All runtime images can be replaced using stable filenames; no Python or external dependencies are required to run the game. The source archive includes the generated source atlases and an optional offline asset conversion script. The project-specific first-pass artwork uses separate generated idle, attack, guard and special poses where available; four-frame rows combine these key poses with pixel-sampled transformations for idle, attacks, hurt and death. Boss phase variants use different poses, palettes and coded auras. The dice have stylized rather than physically simulated geometry; the real result remains computed by v0.7 combat. The original three SFX and fonts remain; no music added.
 
 ## Saves and testing
 
-Version 0.7 uses `progress_v07.df2` and backup. On first launch, settings, unlocked classes, selected skin, achievements, recorded history and bestiary migrate from v0.6 (or older). Old active runs cannot continue under the new combat rules; old saves remain untouched.
+Version 0.8 deliberately retains v0.7's data schema and save identity (`progress_v07.df2` and backup). Existing v0.7 active runs and permanent progression can be resumed. Older versions retain the same migration behavior as v0.7. If you want an independent save for testing, back up your v0.7 save files before starting.
 
 Run from project directory:
 ```sh
@@ -103,6 +106,7 @@ lua tests/combat_v06.lua
 lua tests/main_v06.lua
 lua tests/combat_v07.lua
 lua tests/main_v07.lua
+lua tests/visual_v08.lua
 lua tests/balance_sim.lua
 ```
-See [COMBAT_V07_PL.md](docs/COMBAT_V07_PL.md) and [TEST_REPORT_V07_PL.md](docs/TEST_REPORT_V07_PL.md). Tested using Lua 5.4, simulated campaigns and mocked graphics API. Real LÖVE rendering, human playtesting, final balancing/artwork and Steam packaging remain next steps.
+See [COMBAT_V07_PL.md](docs/COMBAT_V07_PL.md), [TEST_REPORT_V07_PL.md](docs/TEST_REPORT_V07_PL.md) and [TEST_REPORT_V08_PL.md](docs/TEST_REPORT_V08_PL.md). Tested using Lua 5.4, simulated campaigns and mocked graphics API. Real LÖVE rendering, human playtesting, final balancing/artwork and Steam packaging remain next steps.

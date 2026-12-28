@@ -1,13 +1,13 @@
 local UI={W=1280,H=720,buttons={},focus=0,images={}}
 local g=love.graphics
 UI.colors={
-  bg={.035,.045,.065}, trinket={.14,.095,.07}, cardpanel={.065,.105,.15}, panel={.075,.09,.13}, raised={.115,.135,.18}, border={.23,.27,.33},
-  white={.93,.91,.85}, muted={.61,.64,.68}, gold={.89,.70,.40}, red={.83,.34,.34},
-  green={.38,.71,.56}, blue={.39,.65,.82}, dark={.025,.03,.045}
+  bg={.029,.026,.037}, trinket={.115,.08,.063}, cardpanel={.048,.075,.105}, panel={.06,.056,.075}, raised={.115,.095,.122}, border={.32,.265,.20},
+  white={.93,.91,.85}, muted={.61,.64,.68}, gold={.96,.76,.43}, red={.83,.34,.34},
+  green={.38,.71,.56}, blue={.39,.65,.82}, dark={.021,.02,.031}
 }
 function UI.init()
   UI.fonts={}
-  local fonts={tiny={14,false},small={16,false},body={19,false},medium={22,true},heading={30,true},title={44,true,"serif"},hero={62,true,"serif"}}
+  local fonts={micro={12,false},tiny={14,false},small={16,false},body={19,false},medium={22,true},heading={30,true},title={44,true,"serif"},hero={62,true,"serif"}}
   for k,v in pairs(fonts) do
     local file="assets/fonts/"..(v[3] and "DejaVuSerif-Bold.ttf" or (v[2] and "DejaVuSans-Bold.ttf" or "DejaVuSans.ttf"))
     UI.fonts[k]=love.filesystem.getInfo(file) and g.newFont(file,v[1]) or g.newFont(v[1])
@@ -19,7 +19,7 @@ function UI.color(c,a)
   g.setColor(v[1],v[2],v[3],a or v[4] or 1)
 end
 function UI.rect(x,y,w,h,c,mode)
-  UI.color(c); g.rectangle(mode or "fill",x,y,w,h,4,4)
+  UI.color(c); g.rectangle(mode or "fill",x,y,w,h,2,2)
 end
 function UI.text(s,x,y,w,font,c,align)
   g.setFont(UI.fonts[font or "body"]); UI.color(c or "white")
@@ -29,11 +29,21 @@ function UI.line(x,y,x2,y2,c,thickness)
   UI.color(c or "border"); g.setLineWidth(thickness or 1); g.line(x,y,x2,y2); g.setLineWidth(1)
 end
 function UI.panel(x,y,w,h,c)
-  UI.rect(x,y,w,h,c or "panel"); UI.rect(x,y,w,h,"border","line")
+  UI.rect(x,y,w,h,c or "panel")
+  UI.rect(x,y,w,h,"border","line")
+  UI.color({.55,.43,.27},.18);g.rectangle("fill",x+2,y+2,math.max(0,w-4),2)
+  if w>115 and h>55 then
+    UI.color({.72,.55,.31},.65)
+    for _,a in ipairs({{x+2,y+2},{x+w-5,y+2},{x+2,y+h-5},{x+w-5,y+h-5}}) do g.rectangle("fill",a[1],a[2],3,3) end
+  end
 end
 function UI.bar(x,y,w,h,value,max,c)
   UI.rect(x,y,w,h,"dark")
-  if value>0 then UI.rect(x,y,w*math.max(0,math.min(1,value/max)),h,c or "green") end
+  if value>0 then
+    local barW=w*math.max(0,math.min(1,value/max))
+    UI.rect(x,y,barW,h,c or "green")
+    UI.color("white",.14);g.rectangle("fill",x+1,y+1,math.max(0,barW-2),math.min(3,h-1))
+  end
   UI.rect(x,y,w,h,"border","line")
 end
 function UI.transform()
@@ -48,10 +58,11 @@ function UI.begin()
   UI.buttons={}
   g.clear(.018,.021,.03)
   local s,ox,oy=UI.transform()
+  if g.setScissor then g.setScissor(ox,oy,UI.W*s,UI.H*s) end
   g.push(); g.translate(ox,oy); g.scale(s)
   UI.rect(0,0,UI.W,UI.H,"bg")
 end
-function UI.finish() g.pop(); UI.color("white") end
+function UI.finish() g.pop();if g.setScissor then g.setScissor() end; UI.color("white") end
 function UI.image(path)
   if UI.images[path]==nil then
     if love.filesystem.getInfo(path) then
@@ -101,7 +112,7 @@ end
 function UI.button(label,x,y,w,h,action,key,opts)
   opts=opts or {}
   local hover=UI.hit(x,y,w,h,action,key,opts.disabled)
-  UI.rect(x,y,w,h,opts.disabled and "panel" or (hover and "raised" or (opts.selected and "raised" or "panel")))
+  UI.panel(x,y,w,h,opts.disabled and "panel" or (hover and "raised" or (opts.selected and "raised" or opts.primary and {.19,.12,.075} or "panel")))
   UI.rect(x,y,w,h,opts.disabled and "border" or ((hover or opts.selected or opts.primary) and "gold" or "border"),"line")
   UI.text(label,x+8,y+(h-(opts.font=="small" and 19 or 24))/2,w-16,opts.font or "body",opts.disabled and "muted" or (opts.primary and "gold" or "white"),"center")
 end
