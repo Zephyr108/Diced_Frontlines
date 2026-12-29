@@ -81,7 +81,7 @@ function D.draw(sides,value,x,y,t,material,enemy,scale)
  if not value then return end
  local g=love.graphics;local model,transform,drift,bounce,landed=D.pose(sides,value,t,enemy)
  local radius=(sides==100 and 64 or 54)*(scale or 1)
- local cy=y-bounce;local cx=x+drift
+ local cy=y-bounce*(scale or 1);local cx=x+drift*(scale or 1)
  g.setColor(0,0,0,.35+(landed and .16 or 0));g.ellipse("fill",cx,y+radius*.59,radius*.82,radius*.23)
  local points={};for i,v in ipairs(model.vertices) do local a,b,c=transform(v);local persp=3.9/(3.9-c);points[i]={cx+a*radius*persp,cy-b*radius*persp,c} end
  local visible={}

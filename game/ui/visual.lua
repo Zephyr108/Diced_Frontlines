@@ -26,7 +26,7 @@ function V.bg(id,dim)
   rect(0,0,1280,720,"dark",dim or .43)
 end
 function V.arena(id,time)
-  local x,y,w,h=0,85,1280,337
+  local x,y,w,h=0,64,1280,398
   if not V.image("assets/backgrounds/"..id..".png",x,y,w,h,1,true,.83+.022*math.sin((time or 0)*.32)) then
     UI.color({.09,.11,.15});g.rectangle("fill",x,y,w,h)
     UI.color({.19,.18,.23});g.rectangle("fill",x,y+h-46,w,46)
@@ -50,7 +50,7 @@ function V.arena(id,time)
       UI.color(c,.025);g.circle("fill",px,y+h-80+(i%3)*16,78+i%3*12)
     end
   end
-  UI.line(0,421,1280,421,"border",2)
+  UI.line(0,461,1280,461,"gold",2)
 end
 function V.shadow(cx,foot,w,opacity)
   -- Pixel-ground contact under sprites, using concentric translucent strips.
@@ -95,6 +95,10 @@ end
 local rarities={common=1,uncommon=2,rare=3,epic=4,legendary=5,mythic=6}
 function V.rarityFrame(x,y,w,h,tier,tone,glow)
   local c=col(tone);local level=rarities[tier] or 1
+  if w<h*1.1 and V.image("assets/hud/card_"..tier..".png",x,y,w,h,glow and 1 or .94) then
+    if glow then UI.color(c,.30);g.setLineWidth(2);g.rectangle("line",x-1,y-1,w+2,h+2);g.setLineWidth(1) end
+    return
+  end
   UI.color(c,glow and 1 or .72);g.rectangle("line",x+.5,y+.5,w-1,h-1)
   if level>=2 then UI.color(c,.48);g.rectangle("line",x+3.5,y+3.5,w-7,h-7) end
   local len=5+level*3
@@ -110,6 +114,54 @@ function V.rarityFrame(x,y,w,h,tier,tone,glow)
     end
   end
   if level>=5 and glow then UI.color(c,.18);g.setLineWidth(3);g.rectangle("line",x-1,y-1,w+2,h+2);g.setLineWidth(1) end
+end
+-- Portrait cards shared by HUD, inventory, catalog, packs and reward choice.
+function V.card(x,y,w,h,c,opt)
+  opt=opt or {};local tone=opt.tone or "muted";local compact=h<145
+  UI.panel(x,y,w,h,c and "cardpanel" or "dark")
+  if not c then
+    V.image("assets/hud/card_common.png",x,y,w,h,.28)
+    if not V.image("assets/hud/card_back.png",x+4,y+4,w-8,h-8,.65) then
+      local cx,cy=x+w/2,y+h/2;UI.color("gold",.26);g.polygon("line",cx,cy-15,cx+11,cy,cx,cy+15,cx-11,cy)
+      g.circle("line",cx,cy,7)
+    end
+    return
+  end
+  local small=h<210;local pad=compact and 5 or 10;local ah=h*(small and .47 or .54)
+  V.image("assets/cards/"..c.id..".png",x+pad,y+pad,w-pad*2,ah-pad,opt.locked and .42 or 1,true,.48)
+  UI.color("dark",.91);g.rectangle("fill",x+pad,y+ah,w-pad*2,h-ah-pad)
+  V.rarityFrame(x,y,w,h,c.tier,tone,opt.glow)
+  local titleFont=compact and "micro" or h>270 and "medium" or "small"
+  UI.fitted(opt.name or c.id,x+pad+2,y+ah+2,w-pad*2-4,titleFont,tone,"center")
+  local line1=compact and (y+ah+17) or small and y+ah+22 or y+ah+32
+  if opt.rule then UI.fitted(opt.rule,x+pad+1,line1,w-pad*2-2,compact and "xs" or "tiny","white","center") end
+  if opt.effect then
+    if compact or small then UI.fitted(opt.effect,x+pad+1,line1+(compact and 12 or 16),w-pad*2-2,compact and "xs" or "micro","white","center")
+    else UI.text(opt.effect,x+pad+2,line1+19,w-pad*2-4,"tiny","white","center") end
+  end
+  if opt.footer then UI.fitted(opt.footer,x+pad,y+h-(compact and 13 or 25),w-pad*2,compact and "xs" or "tiny","gold","center") end
+  if opt.glow then UI.color(tone,.14);g.rectangle("fill",x+4,y+4,w-8,h-8) end
+end
+function V.medallion(path,x,y,size,accent,dim,selected)
+  UI.color("dark");g.circle("fill",x+size/2,y+size/2,size/2)
+  if g.stencil and g.setStencilTest then
+    g.stencil(function() g.circle("fill",x+size/2,y+size/2,size*.40) end,"replace",1)
+    g.setStencilTest("greater",0)
+    V.image(path,x+4,y+4,size-8,size-8,dim and .31 or 1,true)
+    g.setStencilTest()
+  else V.image(path,x+5,y+5,size-10,size-10,dim and .31 or 1,true) end
+  if not V.image("assets/hud/medallion.png",x,y,size,size,dim and .56 or 1) then
+    UI.color(accent or "gold",dim and .4 or 1);g.setLineWidth(2);g.circle("line",x+size/2,y+size/2,size/2-1);g.setLineWidth(1)
+  end
+  if selected then UI.color(accent or "gold",.9);g.setLineWidth(2);g.circle("line",x+size/2,y+size/2,size/2+1);g.setLineWidth(1) end
+end
+function V.crystal(x,y,w,h,on,tone,phase)
+  local cx=x+w/2
+  local c=on and (tone or "blue") or "muted"
+  UI.color("dark",.85);g.polygon("fill",cx,y-1,x+w+1,y+h*.32,x+w*.75,y+h*.85,cx,y+h+1,x+w*.24,y+h*.85,x-1,y+h*.32)
+  UI.color(c,on and .88 or .18);g.polygon("fill",cx,y,x+w,y+h*.30,x+w*.73,y+h*.83,cx,y+h,x+w*.27,y+h*.83,x,y+h*.30)
+  UI.color("white",on and (.32+.13*math.sin(phase or 0)) or .08);g.polygon("fill",cx,y,x+w*.45,y+h*.31,x+w*.27,y+h*.83,x,y+h*.30)
+  UI.color(c,on and .98 or .37);g.polygon("line",cx,y,x+w,y+h*.30,x+w*.73,y+h*.83,cx,y+h,x+w*.27,y+h*.83,x,y+h*.30)
 end
 function V.dieShadow(x,y,r,alpha)
   V.shadow(x,y,r*1.7,alpha)
