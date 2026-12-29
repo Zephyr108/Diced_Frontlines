@@ -100,7 +100,7 @@ end
 check(turn("slash")=="next" and b.momentum==0)
 check(turn("brace")=="next" and b.momentum==1)
 check(turn("cleave")=="next" and b.momentum==2)
-b.energy=0;check(turn("slash")=="next" and b.momentum==0 and b.energy==2)
+b.energy=0;check(turn("slash")=="next" and b.momentum==0 and b.energy==3)
 check(turn("slash")=="next" and b.momentum==0)
 -- Force support action, previewed ally target and active elite card.
 r=fresh("warrior","multi");b=r.battle;p=r.player
@@ -119,5 +119,5 @@ check(B.selectAction(b,p,"cleave"));check(R.beginRoll(r));local clone=Codec.deco
 local prof=Codec.decode(Codec.encode(profile));local ok,rep1=R.commit(r,profile,true);local ok2,rep2=R.commit(clone,prof,true)
 check(ok and ok2 and r.rng==clone.rng and r.player.hp==clone.player.hp and #rep1.events==#rep2.events)
 for i,event in ipairs(rep1.events) do check(event.roll==rep2.events[i].roll and event.damage==rep2.events[i].damage) end
-check(Save.valid({version=7,profile=profile,run=r,settings={lang="en",fullscreen=false,skin="default",speed=1,sound=true}}))
+check(Save.valid({version=9,profile=profile,run=r,settings={lang="en",fullscreen=false,skin="default",speed=1,sound=true}}))
 print("Enemy dice, action ranges, stagger, reactions, momentum, support, replay & save: "..count.." checks")

@@ -1,0 +1,13 @@
+warrior      ch1  97%  ch2  90%  ch3  82%  win  77%  def die  87%
+mage         ch1  93%  ch2  82%  ch3  71%  win  61%  def die  85%
+rogue        ch1  93%  ch2  87%  ch3  74%  win  64%  def die  84%
+barb         ch1  95%  ch2  92%  ch3  81%  win  75%  def die  87%
+monk         ch1  99%  ch2  97%  ch3  72%  win  56%  def die  95%
+paladin      ch1 100%  ch2  98%  ch3  88%  win  77%  def die  89%
+ranger       ch1  92%  ch2  87%  ch3  74%  win  65%  def die  84%
+necromancer  ch1  96%  ch2  89%  ch3  77%  win  64%  def die  89%
+Warrior difficulty 2 wins 117/200
+Warrior difficulty 3 wins 85/200
+Save/reload deterministic campaign comparisons: 40
+Matched Warrior seeds: tactical 77/100; basic attack only 1/100
+Tactical action choices: attack 2707; defend 577; break 1140; skill 2439

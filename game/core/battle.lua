@@ -118,7 +118,7 @@ function B.new(run,kind)
   local scale=1.12+math.min(2,run.chapter-1)*.45+math.max(0,run.chapter-3)*.28
   if kind=="final" then scale=2.22+math.max(0,run.chapter-3)*.28 end
   scale=scale*(Progress.difficulties[run.difficulty or 1].scale or 1)
-  local b={kind=kind,turn=0,enemies={},log={},rerolls=math.min(2,(run.player.reroll or 0)+Trinkets.bonus(run.player,"reroll")),rerollUses=0,rerollGrant=false,target=1,scale=scale,bonusGold=0,energy=2,momentum=0,cooldowns={},state={combo=0,rage=0,focus=0,souls=0,servant=0}}
+  local b={kind=kind,turn=0,enemies={},log={},rerolls=math.min(2,(run.player.reroll or 0)+Trinkets.bonus(run.player,"reroll")),rerollUses=0,rerollGrant=false,target=1,scale=scale,bonusGold=0,energy=0,momentum=0,cooldowns={},state={combo=0,rage=0,focus=0,souls=0,servant=0}}
   if kind=="final" then b.enemies[1]=spawn(C.final,scale,false)
   elseif kind=="boss" then b.enemies[1]=spawn(data.boss,scale,false)
   elseif kind=="elite" then b.enemies[1]=spawn(data.elite,scale,false)
@@ -273,10 +273,10 @@ function B.commit(b,p,capture)
   local replay=capture and {events={}}
   local function frame() return {enemies=U.copy(b.enemies),hp=p.hp,energy=b.energy,guard=b.guard,state=U.copy(b.state),momentum=b.momentum,playerBurn=U.copy(b.playerBurn)} end
   local a=plan.action;local st=b.state
-  if a then b.energy=math.min(A.energyMax,b.energy-a.cost+(a.cost==0 and 1 or 0));if a.cd>0 then b.cooldowns[a.id]=a.cd+1 end end
+  if a then b.energy=math.min(A.energyLimit(p.class),b.energy-a.cost+(a.cost==0 and 2 or 0));if a.cd>0 then b.cooldowns[a.id]=a.cd+1 end end
   b.momentum=plan.momentum or 0;b.lastFamily=plan.family;b.guardShred=0
-  if plan.variety then add(b,"variety",{b.momentum});if b.momentum>=3 then b.energy=math.min(A.energyMax,b.energy+1);b.momentum=0;add(b,"momentum",{}) end end
-  if plan.low and (p.class=="mage" or p.class=="ranger") then b.energy=math.min(A.energyMax,b.energy+1) end
+  if plan.variety then add(b,"variety",{b.momentum});if b.momentum>=3 then b.energy=math.min(A.energyLimit(p.class),b.energy+1);b.momentum=0;add(b,"momentum",{}) end end
+  if plan.low and (p.class=="mage" or p.class=="ranger") then b.energy=math.min(A.energyLimit(p.class),b.energy+1) end
   if p.class=="barb" and plan.low then st.rage=math.min(4,st.rage+1) end
   if p.class=="monk" then st.focus=plan.high and 0 or math.min(4,st.focus+1) end
   if p.class=="ranger" then st.mark=roll.target end
@@ -373,7 +373,7 @@ function B.commit(b,p,capture)
           local perfect=plan.perfect and not reacted and intent>0
           if perfect then
             reacted=true;event.reaction=p.class;add(b,"perfect",{p.class})
-            if p.class=="mage" then b.guard=b.guard+3;b.energy=math.min(A.energyMax,b.energy+1)
+            if p.class=="mage" then b.guard=b.guard+3;b.energy=math.min(A.energyLimit(p.class),b.energy+1)
             elseif p.class=="rogue" then event.evaded=intent;intent=0
             elseif p.class=="ranger" then local reduced=math.floor(intent*.5);event.evaded=intent-reduced;intent=reduced
             elseif p.class=="paladin" then b.guard=b.guard+3;U.heal(p,2)

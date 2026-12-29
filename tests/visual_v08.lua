@@ -3,7 +3,7 @@
 package.path="./?.lua;"..package.path
 local G,draws,checks={}, {},0
 local function noop()end
-for _,k in ipairs({"setColor","rectangle","setFont","printf","setLineWidth","line","clear","push","translate","scale","rotate","pop","polygon","circle","setDefaultFilter"}) do G[k]=noop end
+for _,k in ipairs({"setColor","rectangle","setFont","printf","setLineWidth","line","clear","push","translate","scale","rotate","pop","polygon","circle","ellipse","setDefaultFilter"}) do G[k]=noop end
 function G.getDimensions()return 1280,720 end;function G.newFont()return {} end
 local function exists(path)local f=io.open(path,"rb");if f then f:close();return {} end end
 local function dimensions(path)
@@ -56,7 +56,7 @@ end
 for _,id in ipairs(require("game.core.status").all)do png("ui/status_"..id)end
 for _,e in ipairs(R.levelUpgrades)do png("ui/"..e.id)end
 local profile=R.profile();profile.flags.chapter=true;profile.flags.campaign=true;profile.flags.elite=true
-local app={data={version=7,profile=profile,settings={lang="en",fullscreen=false,skin="default",speed=1,sound=true}},screen="menu",classID="warrior",mode="campaign",visualTime=2.2,save=noop,go=function(s,x)s.screen=x end,fullscreen=noop,animate=function(s,k,d,f)s.anim={kind=k,t=0,duration=d,after=f}end}
+local app={data={version=9,profile=profile,settings={lang="en",fullscreen=false,skin="default",speed=1,sound=true}},screen="menu",classID="warrior",mode="campaign",visualTime=2.2,save=noop,go=function(s,x)s.screen=x end,fullscreen=noop,animate=function(s,k,d,f)s.anim={kind=k,t=0,duration=d,after=f}end}
 local function show(screen)
  app.screen=screen or "run";local r=app.data.run
  local before=r and Codec.encode(r)

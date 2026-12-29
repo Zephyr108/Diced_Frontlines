@@ -23,6 +23,7 @@ E.types={
  mechanical_titan=entry(24,"guard","Titan Protocol","Protokół tytana","+3 armor next turn, drains 1 energy.","+3 pancerza w następnej turze, odbiera 1 energii.",{armor=3,drain=1,cards={"steel_rune","overclock"},enrage=true}),
  fatebreaker=entry(100,"attack","Fate Shatter","Rozbicie losu","+5 damage, restores 5 HP, bypasses 2 guard.","+5 obrażeń, leczy 5 PŻ, omija 2 osłony.",{damage=5,heal=5,pierce=2,cards={"blood_oath","overclock"},enrage=true})
 }
+E.materials={skeleton="ivory",ghoul="ivory",wraith="violet",gravekeeper="ivory",lich="violet",imp="ember",hellion="crimson",succubus="crimson",ash_knight="obsidian",infernal_overlord="ember",iron_golem="guard",steam_warden="storm",mecha_colossus="default",forge_guardian="guard",mechanical_titan="storm",fatebreaker="violet"}
 -- Only elites and bosses hold these cards. Separate from player loot.
 E.cards={
  grave_rune={en="Grave Rune",pl="Runa grobu",band="low",effect="heal",amount=2},

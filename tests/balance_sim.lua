@@ -128,7 +128,7 @@ local function run(class,seed,difficulty,audit,spam)
     elseif r.screen=="final_gate" then assert(R.enterFinal(r,profile))
     else error(r.screen) end
     if audit then
-      local data={version=7,profile=profile,run=r,settings={lang="en",fullscreen=false,skin="default",speed=1,sound=true}}
+      local data={version=9,profile=profile,run=r,settings={lang="en",fullscreen=false,skin="default",speed=1,sound=true}}
       assert(Save.valid(data),"invalid save at "..r.screen)
       if steps%7==0 then
         local copy=Codec.decode(Codec.encode(data));assert(copy and Save.valid(copy));r=copy.run;profile=copy.profile

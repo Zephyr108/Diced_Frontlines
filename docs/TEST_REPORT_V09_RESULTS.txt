@@ -1,0 +1,19 @@
+==== tests/core.lua
+Normal card drops: 480/2000
+Core checks passed: 1794726; defense offers 537/1500
+==== tests/combat_v06.lua
+Combat-specific checks: 2026; 3-enemy encounters: 29/100
+==== tests/combat_v07.lua
+Enemy dice, action ranges, stagger, reactions, momentum, support, replay & save: 64290 checks
+==== tests/main_v06.lua
+Main callbacks: action selection, roll, hit, automatic reward and save passed
+==== tests/main_v07.lua
+Three-enemy replay UI (8 classes, 2 languages): 48 enemy stages
+==== tests/ui_smoke.lua
+UI mock smoke checks passed: 1149
+==== tests/visual_v08.lua
+v0.8 visual asset and draw-branch checks: 6794
+==== tests/dice_v09.lua
+v0.9: 165266 checks, 297 numbered faces, 403 mesh draws, 52 mesh sizes; all class caps and migration validated
+==== tests/main_v09.lua
+v0.9 event/hero/guard/enemy face reveal synchronized at ×1/×1.5/×2: 3 complete sequences

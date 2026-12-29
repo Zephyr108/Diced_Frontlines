@@ -4,6 +4,9 @@ local Screens=require("game.ui.screens")
 local R=require("game.core.run")
 local SFX=require("game.core.sfx")
 local Replay=require("game.core.replay")
+local Dice=require("game.ui.dice3d")
+local Achievements=require("game.core.achievements")
+local EC=require("game.data.enemy_combat")
 local Game={screen="menu",classID="warrior",mode="campaign"}
 function Game:save()
   self.saveError=not Save.write(self.data)
@@ -29,7 +32,7 @@ end
 function Game:animate(kind,duration,after)
   if self.anim then return false end
   self.anim={kind=kind,t=0,duration=duration,after=after}
-  if kind=="dice" then SFX.play("dice",self.data.settings) end
+  if kind=="dice" or kind=="event" then SFX.dice(Achievements.skin(self.data).id,self.data.settings) end
   UI.focus=0;UI.buttons={}
   return true
 end
@@ -42,14 +45,24 @@ function love.update(dt)
   end
   if a then
     a.t=a.t+dt*speed
-    if a.kind=="combat" and a.replay then
+    if a.kind=="dice" or a.kind=="event" then
+      local r=Game.data.run;local p=r.player
+      local value=a.kind=="event" and r.event.roll or r.battle.roll.attack
+      local guard=a.kind=="dice" and not a.reroll and p.defDie>0
+      if a.t>=Dice.land and not a.maxSound then a.maxSound=true;if value==p.die then SFX.play("dice_maximum",Game.data.settings) end end
+      if guard and a.t>=Dice.duration and not a.guardSound then a.guardSound=true;SFX.dice("guard",Game.data.settings) end
+      if guard and a.t>=Dice.duration+Dice.land and not a.guardMaxSound then a.guardMaxSound=true;if r.battle.roll.defense==p.defDie then SFX.play("dice_maximum",Game.data.settings) end end
+    elseif a.kind=="combat" and a.replay then
       local stage,index,t=Replay.current(a)
       if index~=a.stageIndex then
-        a.stageIndex=index;a.hitSound=false;a.blockSound=false
-        if stage.event and stage.event.roll then SFX.play("dice",Game.data.settings) end
+        a.stageIndex=index;a.hitSound=false;a.blockSound=false;a.enemyMaxSound=false
+        if stage.event and stage.event.roll then SFX.dice(EC.materials[stage.event.id] or "enemy",Game.data.settings) end
+      end
+      if stage.event and stage.event.roll and t>=Dice.land and not a.enemyMaxSound then
+        a.enemyMaxSound=true;if stage.event.roll==stage.event.die then SFX.play("dice_maximum",Game.data.settings) end
       end
       if stage.kind=="player" and t>=.20 and not a.hitSound then a.hitSound=true;a.pause=.020;SFX.play("hit",Game.data.settings)
-      elseif stage.event and stage.event.roll and t>=.46 and not a.hitSound then
+      elseif stage.event and stage.event.roll and t>=Replay.impactTime and not a.hitSound then
         a.hitSound=true
         if (stage.event.blocked or 0)>0 then SFX.play("block",Game.data.settings)
         elseif (stage.event.damage or 0)>0 then a.pause=.024;SFX.play("hit",Game.data.settings) end

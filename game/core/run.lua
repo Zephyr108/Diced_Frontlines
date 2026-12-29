@@ -28,7 +28,7 @@ function R.new(classID,mode,profile,seed,difficulty)
   local p={class=c.id,hp=c.hp,maxhp=c.hp,die=c.die,defDie=0,atk=c.atk,def=c.def,power=0,reroll=0,level=1,xp=0,goldBonus=0,items={},cards={},trinkets={},unlocks=U.copy(profile.flags),revived=false,skills={}}
   profile.runs=profile.runs+1
   local n=RNG.seed(seed)
-  local r={version=7,mode=mode,chapter=1,screen="map",gold=20,wins=0,player=p,seed=n,rng=n,difficulty=difficulty,rooms=0,turns=0,specials=0,damage=0}
+  local r={version=9,mode=mode,chapter=1,screen="map",gold=20,wins=0,player=p,seed=n,rng=n,difficulty=difficulty,rooms=0,turns=0,specials=0,damage=0}
   r.map=R.chapterMap(r.seed,r.chapter)
   return r
 end

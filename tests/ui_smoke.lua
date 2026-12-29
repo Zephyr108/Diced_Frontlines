@@ -3,7 +3,7 @@ package.path="./?.lua;"..package.path
 local files={}
 local G={}
 local noop=function() end
-for _,k in ipairs({"setColor","rectangle","setFont","printf","setLineWidth","line","clear","push","translate","scale","rotate","pop","polygon","circle","draw","setDefaultFilter"}) do G[k]=noop end
+for _,k in ipairs({"setColor","rectangle","setFont","printf","setLineWidth","line","clear","push","translate","scale","rotate","pop","polygon","circle","ellipse","draw","setDefaultFilter"}) do G[k]=noop end
 function G.getDimensions() return 1280,720 end
 function G.newFont() return {} end
 love={
@@ -18,7 +18,7 @@ local B=require("game.core.battle")
 local Actions=require("game.data.actions")
 local C=require("game.data.content")
 UI.init()
-local a={data={version=7,profile=R.profile(),settings={lang="en",fullscreen=false,skin="default",speed=1,sound=true}},screen="menu",classID="warrior",mode="campaign",save=function() end,go=function(self,s) self.screen=s end,fullscreen=noop,
+local a={data={version=9,profile=R.profile(),settings={lang="en",fullscreen=false,skin="default",speed=1,sound=true}},screen="menu",classID="warrior",mode="campaign",save=function() end,go=function(self,s) self.screen=s end,fullscreen=noop,
 animate=function(self,kind,duration,after) self.anim={kind=kind,t=0,duration=duration,after=after} end}
 local checks=0
 local function draw(screen)

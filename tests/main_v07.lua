@@ -1,7 +1,7 @@
 package.path="./?.lua;"..package.path
 local G={};local noop=function() end
 local labels={}
-for _,k in ipairs({"setColor","rectangle","setFont","setLineWidth","line","clear","push","translate","scale","rotate","pop","polygon","circle","draw","setDefaultFilter"}) do G[k]=noop end
+for _,k in ipairs({"setColor","rectangle","setFont","setLineWidth","line","clear","push","translate","scale","rotate","pop","polygon","circle","ellipse","draw","setDefaultFilter"}) do G[k]=noop end
 function G.printf(s) labels[#labels+1]=tostring(s) end
 function G.getDimensions()return 1280,720 end;function G.newFont()return {} end
 local files={}
@@ -32,14 +32,14 @@ for _,lang in ipairs({"en","pl"}) do
   end
   Game.data.run=r;Game:go("run")
   draw();love.keypressed("2");draw();assert(has(lang=="pl" and "Przełamanie +" or "Stagger +"))
-  love.keypressed("space");assert(Game.anim and Game.anim.kind=="dice");love.update(.5)
+  love.keypressed("space");assert(Game.anim and Game.anim.kind=="dice");love.update(2.11)
   assert(Game.anim and Game.anim.kind=="combat" and #Game.anim.replay.events==3)
   Game.anim.t=.24;draw();assert(has(lang=="pl" and A.classes[cls.id].basic[2].pl or A.classes[cls.id].basic[2].en))
   local time=Replay.playerDuration
   for i,event in ipairs(Game.anim.replay.events) do
    Game.anim.t=time+.1;draw();assert(has(lang=="pl" and "Rzut przeciwnika" or "Enemy rolls"));assert(not has(lang=="pl" and "Wzmocnienie +" or "Buff +"))
    local s,j=Replay.current(Game.anim);assert(s.event.i==i and j==i+1)
-   Game.anim.t=time+.55;draw();assert(has("d"..event.die))
+   Game.anim.t=time+Replay.rollDuration+.04;draw();assert(has("d"..event.die))
    time=time+Replay.enemyDuration;checks=checks+1
   end
   Game.anim.t=Game.anim.duration-.001;love.update(.01);assert(not Game.anim and r.battle.phase=="ready" and not Game.saveError)

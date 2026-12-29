@@ -1,6 +1,6 @@
 -- Visual-only replay of one atomically resolved turn. Saved state never includes
 -- animation timing or cosmetic RNG; closing the game cannot duplicate an action.
-local R={playerDuration=.48,rollDuration=.33,enemyDuration=.72,skipDuration=.32,burnDuration=.27}
+local R={playerDuration=.48,rollDuration=1.05,enemyDuration=1.48,impactTime=1.19,skipDuration=.32,burnDuration=.27}
 function R.stages(replay)
  local out={{kind="player",duration=R.playerDuration}}
  for _,e in ipairs(replay.events or {}) do out[#out+1]={kind="enemy",event=e,duration=e.roll and R.enemyDuration or R.skipDuration} end

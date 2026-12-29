@@ -1,6 +1,6 @@
 -- Each class has three distinct basic actions, two starting skills, and
 -- three discoverable skills (choose one on levels 3 and 5).
-local A={energyMax=6,learnLevels={[3]=true,[5]=true}}
+local A={energyCaps={warrior=7,mage=10,rogue=4,barb=3,monk=9,paladin=6,ranger=5,necromancer=8},learnLevels={[3]=true,[5]=true}}
 local function action(id,en,pl,damage,guard,cost,cd,mods)
   local a={id=id,en=en,pl=pl,mult=damage,guard=guard,cost=cost or 0,cd=cd or 0}
   for k,v in pairs(mods or {}) do a[k]=v end return a
@@ -61,6 +61,14 @@ for _,d in pairs(A.classes) do
  end
 end
 A.classes.ranger.basic[1].mult=1.18
+A.classes.ranger.basic[2].guard=A.classes.ranger.basic[2].guard+1
+-- Only exceptional hard control, multi-target finishers or major sustain retain cooldown.
+local exceptional={shieldbash=2,frost=2,meteor=2,sap=2,headbutt=2,innerheal=2,stillness=2,consecrate=2,rain=2,frost_arrow=2,bonebind=2,raise=3}
+local costs={shieldbash=2,frost=2,sap=2,headbutt=2,stillness=3,frost_arrow=2,bonebind=2,raise=4,innerheal=3,consecrate=4,meteor=4,rain=3,ironwall=3,smoke=3,sanctuary=3,mana_shield=3}
+for _,class in pairs(A.classes) do for _,list in ipairs({class.skills,class.learn}) do
+ for _,a in ipairs(list) do a.cd=exceptional[a.id] or 0;a.cost=costs[a.id] or a.cost end
+end end
+function A.energyLimit(class) return assert(A.energyCaps[class], "Unknown class energy limit") end
 function A.family(a) return a and a.family or "attack" end
 function A.list(p)
  local d=A.classes[p.class];local out={}
